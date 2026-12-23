@@ -10,6 +10,6 @@
   "theme_color": "#7c4dff",
   "lang": "pt-BR",
   "icons": [
-    { "src": "./assets/avatars/cat-dumbbell.png", "sizes": "320x320", "type": "image/png", "purpose": "any" }
+    { "src": "./assets/app-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

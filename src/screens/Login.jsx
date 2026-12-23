@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useStore, AVATARS, avatarUrl, isCustomAvatar, hashPin } from '../lib/store.jsx';
+import { useStore, AVATARS, AVATAR_NAMES, avatarUrl, isCustomAvatar, hashPin } from '../lib/store.jsx';
 import { requestGalleryAccess, compressAvatarFile } from '../lib/galleryAvatar.js';
 import GalleryPermissionSheet from '../components/GalleryPermissionSheet.jsx';
 import { toast } from '../components/UI.jsx';
@@ -115,13 +115,15 @@ export default function Login() {
           <h3 style={{ marginBottom: 14 }} className="center">Criar perfil</h3>
           <div className="avatar-pick">
             {AVATARS.map((a) => (
-              <button type="button" key={a} className={avatar === a ? 'on' : ''} onClick={() => setAvatar(a)}>
-                <img src={avatarUrl(a)} alt="" />
+              <button type="button" key={a} className={`avatar-opt ${avatar === a ? 'on' : ''}`} onClick={() => setAvatar(a)}>
+                <img src={avatarUrl(a)} alt={AVATAR_NAMES[a] || ''} />
+                {AVATAR_NAMES[a] && <span>{AVATAR_NAMES[a]}</span>}
               </button>
             ))}
             {isCustomAvatar(avatar) && (
-              <button type="button" className="on" onClick={() => setGallerySheet(true)}>
-                <img src={avatarUrl(avatar)} alt="" style={{ objectFit: 'cover', borderRadius: '50%' }} />
+              <button type="button" className="avatar-opt on" onClick={() => setGallerySheet(true)}>
+                <img src={avatarUrl(avatar)} alt="Galeria" style={{ objectFit: 'cover', imageRendering: 'auto' }} />
+                <span>Galeria</span>
               </button>
             )}
           </div>

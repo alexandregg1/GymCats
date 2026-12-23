@@ -2,35 +2,50 @@ import { useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { useStore, AVATARS, avatarUrl, isCustomAvatar } from '../lib/store.jsx';
+import {
+  useStore, AVATARS, AVATAR_NAMES, avatarUrl, isCustomAvatar,
+  computeStreak, latestWeightKg,
+} from '../lib/store.jsx';
+import { getMilestoneInfo } from '../lib/milestones.js';
 import { requestGalleryAccess, compressAvatarFile, GALLERY_LEVEL_LABELS } from '../lib/galleryAvatar.js';
 import GalleryPermissionSheet from '../components/GalleryPermissionSheet.jsx';
+import StreakShareModal from '../components/StreakShareModal.jsx';
 import { navigate } from '../lib/router.js';
 import { requestPermission, notify, notificationsSupported, isNative } from '../lib/notifications.js';
 import { getToken, syncSteps, disconnect, isNativeHealth, openHealthSettings } from '../lib/googleHealth.js';
 import { isNativeStepSensor, requestStepSensorPermission, startStepSensor, stopStepSensor } from '../lib/stepSensor.js';
 import { todayKey } from '../lib/date.js';
-import { Toggle, toast, fmtNum } from '../components/UI.jsx';
-import { IChevL, IBell, IRefresh } from '../components/Icons.jsx';
+import { Sheet, Toggle, toast, fmtNum } from '../components/UI.jsx';
+import {
+  IChevL, IChevR, IBell, IRefresh, IEdit, ICamera, IChart, IRuler,
+  IList, IMoon, IFoot, IUpload, ITrash, ICardio,
+} from '../components/Icons.jsx';
 import { GoalsSheet } from './Nutrition.jsx';
+
+const THEME_LABELS = { system: 'Sistema', light: 'Claro', dark: 'Escuro' };
 
 export default function Settings() {
   const { user, data, update, theme, setTheme, updateProfile, logout, deleteProfile, exportBackup, importBackup } = useStore();
   const [name, setName] = useState(user.name);
   const [pin, setPin] = useState('');
+  const [sheet, setSheet] = useState(null); // 'profile' | 'theme' | 'notifs' | 'health' | 'groq' | 'backup' | null
   const [goals, setGoals] = useState(false);
+  const [showStreak, setShowStreak] = useState(false);
   const [gallerySheet, setGallerySheet] = useState(false);
   const [clientId, setClientId] = useState(data.settings.google.clientId);
   const [groqKey, setGroqKey] = useState(data.settings.groqApiKey || '');
   const fileRef = useRef();
   const avatarFileRef = useRef();
+
   const n = data.settings.notifications;
   const g = data.settings.google;
   const galleryPerm = data.settings.galleryPermission;
+  const stepSensorOn = !!data.settings.stepSensor?.enabled;
+  const streak = computeStreak(data);
+  const weightKg = latestWeightKg(data);
+  const { current: curMilestone, next: nextMilestone } = getMilestoneInfo(streak);
 
-  const openGalleryFlow = () => {
-    setGallerySheet(true);
-  };
+  const setN = (patch) => update((d) => { Object.assign(d.settings.notifications, patch); });
 
   const handleGalleryPermission = async (level) => {
     setGallerySheet(false);
@@ -56,7 +71,6 @@ export default function Settings() {
       toast(err?.message || 'Não foi possível carregar a foto');
     }
   };
-  const stepSensorOn = !!data.settings.stepSensor?.enabled;
 
   const toggleStepSensor = async (on) => {
     if (!on) {
@@ -80,8 +94,6 @@ export default function Settings() {
       toast(e?.message || 'Sensor de passos indisponível neste dispositivo');
     }
   };
-
-  const setN = (patch) => update((d) => { Object.assign(d.settings.notifications, patch); });
 
   const enableNotifs = async (on) => {
     if (!on) return setN({ enabled: false });
@@ -157,243 +169,340 @@ export default function Settings() {
 
   return (
     <>
-      <div className="page-title">
+      {/* Topo estilo perfil */}
+      <div className="page-title" style={{ paddingBottom: 6 }}>
         <button className="icon-btn" onClick={() => navigate('home')} aria-label="Voltar"><IChevL /></button>
-        <h1 style={{ fontSize: 20 }}>Configurações</h1>
-        <span style={{ width: 36 }} />
       </div>
 
-      {/* Perfil */}
-      <div className="card">
-        <div className="card-title" style={{ marginBottom: 12 }}>Perfil</div>
-        <div className="avatar-pick">
-          {AVATARS.map((a) => (
-            <button key={a} className={user.avatar === a ? 'on' : ''} onClick={() => updateProfile({ avatar: a })}>
-              <img src={avatarUrl(a)} alt="" />
-            </button>
-          ))}
-          {isCustomAvatar(user.avatar) && (
-            <button className="on" onClick={openGalleryFlow} title="Foto da galeria">
-              <img src={avatarUrl(user.avatar)} alt="" style={{ objectFit: 'cover', borderRadius: '50%' }} />
-            </button>
-          )}
+      {/* Hero do Perfil */}
+      <section className="profile-hero">
+        <button type="button" className="profile-avatar-wrap" onClick={() => setSheet('profile')} aria-label="Alterar avatar">
+          <img className={isCustomAvatar(user.avatar) ? '' : 'pixel'} src={avatarUrl(user.avatar)} alt={user.name} />
+          <span className="profile-cam-badge"><ICamera width="14" height="14" /></span>
+        </button>
+        <h1 className="profile-name">{user.name}</h1>
+        <div className="row" style={{ gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+          <span className="tag">GymCats</span>
+          <span className="muted tiny">{user.pinHash ? '🔒 Protegido por PIN' : 'Perfil local'}</span>
         </div>
-        <div className="row between" style={{ marginBottom: 12, gap: 8 }}>
-          <button type="button" className="btn ghost sm" onClick={openGalleryFlow}>
-            Escolher da galeria
-          </button>
-          {galleryPerm && (
-            <span className="muted tiny">Galeria: {GALLERY_LEVEL_LABELS[galleryPerm] || galleryPerm}</span>
-          )}
-        </div>
-        <input ref={avatarFileRef} type="file" accept="image/*" hidden onChange={handleAvatarFile} />
-        {gallerySheet && (
-          <GalleryPermissionSheet
-            current={galleryPerm}
-            onChoose={handleGalleryPermission}
-            onClose={() => setGallerySheet(false)}
-          />
-        )}
-        <label className="field">
-          <span>Nome</span>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && updateProfile({ name: name.trim() })} />
-        </label>
-        <label className="field" style={{ marginBottom: 6 }}>
-          <span>{user.pinHash ? 'Alterar PIN (vazio = remover)' : 'Definir PIN (4–6 números)'}</span>
-          <div className="row">
-            <input className="input" type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
-            <button className="btn sm" onClick={async () => {
-              if (pin && pin.length < 4) return toast('PIN muito curto');
-              await updateProfile({ pin });
-              setPin('');
-              toast(pin ? 'PIN salvo' : 'PIN removido');
-            }}>Salvar</button>
-          </div>
-        </label>
-      </div>
+        <button type="button" className="profile-edit-btn" onClick={() => setSheet('profile')}>
+          <IEdit width="15" height="15" /> Editar perfil e avatar
+        </button>
+      </section>
 
-      {/* Aparência */}
-      <div className="card">
-        <div className="card-title" style={{ marginBottom: 10 }}>Tema</div>
-        <div className="segmented" style={{ marginBottom: 0 }}>
-          {[['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Escuro']].map(([v, l]) => (
-            <button key={v} className={theme === v ? 'active' : ''} onClick={() => setTheme(v)}>{l}</button>
-          ))}
+      {/* 3 estatísticas principais */}
+      <div className="profile-kpis">
+        <div>
+          <b>{fmtNum(data.logs.length)}</b>
+          <span>treinos feitos</span>
+        </div>
+        <div>
+          <b>{fmtNum(streak)}</b>
+          <span>dias seguidos</span>
+        </div>
+        <div>
+          <b>{fmtNum(weightKg, 1)}</b>
+          <span>kg hoje</span>
         </div>
       </div>
 
-      {/* Metas */}
-      <div className="card">
-        <div className="card-head" style={{ marginBottom: 6 }}>
-          <div className="card-title">Metas diárias</div>
-          <button className="link small" onClick={() => setGoals(true)}>Editar</button>
+      {/* Banner roxo de Sequência & Marcos (identidade GymCats) */}
+      <button type="button" className="profile-banner" onClick={() => setShowStreak(true)}>
+        <div className="profile-banner-title">
+          {streak > 0
+            ? `${streak} ${streak === 1 ? 'dia' : 'dias'} de sequência no GymCats`
+            : 'Comece sua sequência hoje'}
         </div>
-        <div className="grid2" style={{ gap: 8 }}>
-          <div className="measure-cell"><div className="muted tiny">Calorias</div><div className="v">{fmtNum(data.settings.calorieGoal)}</div></div>
-          <div className="measure-cell"><div className="muted tiny">Água (ml)</div><div className="v">{fmtNum(data.settings.waterGoal)}</div></div>
-          <div className="measure-cell"><div className="muted tiny">Passos</div><div className="v">{fmtNum(data.settings.stepGoal)}</div></div>
-          <div className="measure-cell"><div className="muted tiny">Meta peso</div><div className="v">{data.settings.weightGoal != null ? `${fmtNum(data.settings.weightGoal, 1)} kg` : '—'}</div></div>
+        <div className="profile-banner-sub">
+          {nextMilestone
+            ? `Próximo marco: ${nextMilestone.title} (${nextMilestone.days} dias).`
+            : curMilestone
+              ? `Marco atual: ${curMilestone.title} 🔥`
+              : 'Treino, nutrição, água, passos ou medidas contam todos os dias.'}
         </div>
+        <span className="profile-banner-cta">Ver marcos →</span>
+      </button>
+
+      {/* Seção: Evolução */}
+      <div className="settings-section-title">Evolução</div>
+      <div className="settings-group">
+        <SettingsRow
+          icon={<IChart width="18" height="18" />}
+          title="Metas diárias e peso"
+          sub={`${fmtNum(data.settings.calorieGoal)} kcal · ${fmtNum(data.settings.waterGoal)} ml${data.settings.weightGoal != null ? ` · meta ${fmtNum(data.settings.weightGoal, 1)} kg` : ''}`}
+          onClick={() => setGoals(true)}
+        />
+        <SettingsRow
+          icon={<IRuler width="18" height="18" />}
+          title="Medidas corporais"
+          sub={`${fmtNum(weightKg, 1)} kg`}
+          onClick={() => navigate('evolucao')}
+        />
+        <SettingsRow
+          icon={<IList width="18" height="18" />}
+          title="Minhas fichas"
+          sub={`${data.workouts.length} ${data.workouts.length === 1 ? 'treino salvo' : 'treinos salvos'}`}
+          onClick={() => navigate('treinos')}
+        />
       </div>
 
-      {/* Notificações */}
-      <div className="card">
-        <div className="card-head">
-          <div className="row" style={{ gap: 8 }}><IBell width="18" height="18" /><div className="card-title">Notificações</div></div>
-          <Toggle checked={n.enabled} onChange={enableNotifs} />
-        </div>
-        {!notificationsSupported() && <p className="small muted">Este navegador não suporta notificações. No iPhone, instale o app na tela inicial (Compartilhar → Adicionar à Tela de Início).</p>}
-        {n.enabled && (
-          <>
-            <div className="list-item">
-              <div className="grow"><b className="small">Treino do dia</b><div className="muted tiny">Lembrete no horário escolhido</div></div>
-              <input className="input sm" type="time" style={{ width: 110 }} value={n.workoutTime} onChange={(e) => setN({ workoutTime: e.target.value })} />
+      {/* Seção: Conta e preferências */}
+      <div className="settings-section-title">Conta e preferências</div>
+      <div className="settings-group">
+        <SettingsRow
+          icon={<IMoon width="18" height="18" />}
+          title="Aparência e tema"
+          sub={`Tema: ${THEME_LABELS[theme] || theme}`}
+          onClick={() => setSheet('theme')}
+        />
+        <SettingsRow
+          icon={<IBell width="18" height="18" />}
+          title="Notificações"
+          sub={n.enabled ? 'Lembretes ativados' : 'Desativadas'}
+          onClick={() => setSheet('notifs')}
+        />
+        {isNativeStepSensor() && (
+          <div className="settings-row">
+            <span className="settings-row-ico"><IFoot width="18" height="18" /></span>
+            <div className="grow">
+              <div className="small" style={{ fontWeight: 700 }}>Sensor de passos (celular)</div>
+              <div className="muted tiny">Contagem automática em segundo plano</div>
             </div>
-            <div className="list-item">
-              <div className="grow"><b className="small">Beber água</b><div className="muted tiny">Até bater a meta</div></div>
-              <Toggle checked={n.waterEnabled} onChange={(v) => setN({ waterEnabled: v })} />
-            </div>
-            {n.waterEnabled && (
-              <div className="grid3" style={{ marginBottom: 6 }}>
-                <label className="field"><span>A cada</span>
-                  <select className="input sm" value={n.waterInterval} onChange={(e) => setN({ waterInterval: +e.target.value })}>
-                    {[30, 60, 90, 120, 180].map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60}h`}</option>)}
-                  </select>
-                </label>
-                <label className="field"><span>Das</span><input className="input sm" type="time" value={n.waterStart} onChange={(e) => setN({ waterStart: e.target.value })} /></label>
-                <label className="field"><span>Até</span><input className="input sm" type="time" value={n.waterEnd} onChange={(e) => setN({ waterEnd: e.target.value })} /></label>
-              </div>
-            )}
-            <div className="list-item">
-              <div className="grow"><b className="small">Meta de passos</b><div className="muted tiny">Aviso se ainda não bateu a meta</div></div>
-              <input className="input sm" type="time" style={{ width: 110 }} value={n.stepsTime} onChange={(e) => setN({ stepsTime: e.target.value })} />
-            </div>
-            <button className="btn outline sm block" style={{ marginTop: 8 }} onClick={() => notify('Teste GymCats 🐾', 'As notificações estão funcionando!')}>Enviar notificação de teste</button>
-            <p className="muted tiny" style={{ marginTop: 8 }}>
-              {isNative()
-                ? 'Notificações nativas do Android: seus lembretes disparam nos horários configurados mesmo com o app fechado.'
-                : 'Os lembretes funcionam enquanto o GymCats estiver aberto ou em segundo plano. Instale o app na tela inicial para melhores resultados.'}
-            </p>
-          </>
-        )}
-      </div>
-
-      {/* Sensor de passos nativo (Android) */}
-      {isNativeStepSensor() && (
-        <div className="card">
-          <div className="card-head" style={{ marginBottom: 6 }}>
-            <div className="card-title">Sensor de passos (celular)</div>
             <Toggle checked={stepSensorOn} onChange={toggleStepSensor} />
           </div>
-          <p className="muted small">
-            Usa o sensor de passos nativo do Android para contar seus passos automaticamente sem depender de apps externos e com consumo mínimo de bateria.
-          </p>
-        </div>
-      )}
-
-      {/* Google Health / Health Connect */}
-      <div className="card">
-        <div className="card-head">
-          <div className="card-title">{isNativeHealth() ? 'Health Connect (Android)' : 'Google Health'}</div>
-          {g.connected && <span className="tag">Conectado</span>}
-        </div>
-        <p className="muted small" style={{ marginBottom: 10 }}>
-          {isNativeHealth()
-            ? 'Sincroniza passos diários e atividades diretamente pelo Conexão Saúde (Health Connect) do seu Android.'
-            : 'Importa seus passos diários e envia os treinos concluídos para sua conta Google.'}
-        </p>
-        {!isNativeHealth() && (
-          <label className="field">
-            <span>OAuth Client ID (Google Cloud)</span>
-            <input className="input sm" value={clientId} placeholder="xxxx.apps.googleusercontent.com" onChange={(e) => setClientId(e.target.value)} />
-          </label>
         )}
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn sm" disabled={!isNativeHealth() && !clientId.trim()} onClick={connectGoogle}>
-            <IRefresh width="14" height="14" /> {g.connected ? 'Sincronizar' : 'Conectar'}
-          </button>
-          {isNativeHealth() && (
-            <button className="btn outline sm" onClick={() => openHealthSettings().catch(() => toast('Health Connect não encontrado'))}>Permissões</button>
-          )}
-          {g.connected && !isNativeHealth() && (
-            <button className="btn outline sm" onClick={() => { disconnect(); update((d) => { d.settings.google.connected = false; }); }}>Desconectar</button>
-          )}
-        </div>
-        {g.connected && (
-          <div className="list-item" style={{ marginTop: 8 }}>
-            <div className="grow"><b className="small">Enviar treinos concluídos</b><div className="muted tiny">{isNativeHealth() ? 'Registra gasto calórico no Health Connect' : 'Registra como sessão de musculação'}</div></div>
-            <Toggle checked={g.pushWorkouts} onChange={(v) => update((d) => { d.settings.google.pushWorkouts = v; })} />
-          </div>
-        )}
-        {g.lastSync && <p className="muted tiny" style={{ marginTop: 6 }}>Última sincronização: {new Date(g.lastSync).toLocaleString('pt-BR')}</p>}
-        {isNativeHealth() && (
-          <p className="muted tiny" style={{ marginTop: 8 }}>
-            <b>Samsung Health:</b> ative em <i>Samsung Health → Configurações → Conexão Saúde → Permitir</i>. Depois de conectar aqui, seus passos sincronizam automaticamente sempre que você abrir o GymCats.
-          </p>
-        )}
-        {!isNativeHealth() && (
-          <details style={{ marginTop: 8 }}>
-            <summary className="small link">Como obter o Client ID?</summary>
-            <ol className="small muted" style={{ paddingLeft: 18, marginBottom: 0 }}>
-              <li>Acesse console.cloud.google.com e crie um projeto.</li>
-              <li>Ative a <b>Google Health API</b>.</li>
-              <li>Configure a tela de consentimento OAuth em modo “Teste” e adicione o e-mail seu e dos amigos.</li>
-              <li>Crie um <b>ID do cliente OAuth</b> do tipo “Aplicativo da Web” e adicione a URL do GymCats em “Origens JavaScript autorizadas”.</li>
-              <li>Cole o ID acima e toque em Conectar.</li>
-            </ol>
-          </details>
-        )}
+        <SettingsRow
+          icon={<ICardio width="18" height="18" />}
+          title={isNativeHealth() ? 'Health Connect' : 'Google Health'}
+          sub={g.connected ? 'Conectado e sincronizando' : 'Sincronizar passos e treinos'}
+          onClick={() => setSheet('health')}
+        />
+        <SettingsRow
+          icon={<ICamera width="18" height="18" />}
+          title="Nutrição por foto (Groq IA)"
+          sub={data.settings.groqApiKey ? 'Chave API configurada' : 'Configure sua chave gratuita'}
+          onClick={() => setSheet('groq')}
+        />
+        <SettingsRow
+          icon={<IUpload width="18" height="18" />}
+          title="Backup dos dados"
+          sub="Exportar ou restaurar arquivo .json"
+          onClick={() => setSheet('backup')}
+        />
       </div>
 
-      {/* Nutrição por foto (Groq IA) */}
-      <div className="card">
-        <div className="card-head">
-          <div className="card-title">Nutrição por foto (Groq IA)</div>
-          {data.settings.groqApiKey && <span className="tag">Configurada</span>}
-        </div>
-        <p className="muted small" style={{ marginBottom: 10 }}>
-          Use sua chave gratuita da Groq para estimar alimentos, calorias e macros a partir de fotos das refeições.
-        </p>
-        <label className="field">
-          <span>Chave individual da API Groq</span>
-          <div className="row">
-            <input className="input sm" type="password" value={groqKey} placeholder="gsk_..." onChange={(e) => setGroqKey(e.target.value)} />
-            <button className="btn sm" onClick={() => {
-              update((d) => { d.settings.groqApiKey = groqKey.trim(); });
-              toast(groqKey.trim() ? 'Chave Groq salva!' : 'Chave Groq removida');
-            }}>Salvar</button>
-          </div>
-        </label>
-        <details style={{ marginTop: 4 }}>
-          <summary className="small link">Como obter minha chave gratuita?</summary>
-          <ol className="small muted" style={{ paddingLeft: 18, marginBottom: 0 }}>
-            <li>Acesse <b>console.groq.com/keys</b> (pode entrar com sua conta Google).</li>
-            <li>Clique em <b>Create API Key</b> e escolha um nome (ex.: GymCats).</li>
-            <li>Copie a chave (<code>gsk_...</code>) e cole no campo acima. Ela fica salva apenas neste aparelho.</li>
-          </ol>
-        </details>
+      {/* Ações da conta */}
+      <div className="settings-footer-actions">
+        <button type="button" className="settings-text-btn" onClick={logout}>
+          Trocar de perfil
+        </button>
+        <button
+          type="button"
+          className="settings-text-btn danger"
+          onClick={() => {
+            if (confirm(`Excluir o perfil "${user.name}" e TODOS os seus dados deste aparelho?`)) deleteProfile(user.id);
+          }}
+        >
+          <ITrash width="16" height="16" /> Excluir perfil
+        </button>
       </div>
 
-      {/* Dados */}
-      <div className="card">
-        <div className="card-title" style={{ marginBottom: 6 }}>Seus dados</div>
-        <p className="muted small" style={{ marginBottom: 10 }}>Tudo fica salvo neste aparelho (sem servidor). Faça backup para trocar de celular ou não perder nada.</p>
-        <div className="grid2">
-          <button className="btn ghost sm" onClick={doExport}>Exportar backup</button>
-          <button className="btn ghost sm" onClick={() => fileRef.current.click()}>Restaurar backup</button>
-        </div>
-        <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={doImport} />
-      </div>
-
-      <button className="btn outline block" style={{ marginBottom: 10 }} onClick={logout}>Trocar de perfil</button>
-      <button className="btn danger block" onClick={() => {
-        if (confirm(`Excluir o perfil "${user.name}" e TODOS os seus dados deste aparelho?`)) deleteProfile(user.id);
-      }}>Excluir perfil</button>
-      <p className="center muted tiny" style={{ marginTop: 16 }}>
-        GymCats v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0'} · feito com 💜 e 🐾
+      <p className="center muted tiny" style={{ marginTop: 18 }}>
+        GymCats, versão {typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0'} · feito com 💜 e 🐾
       </p>
 
+      {/* Inputs ocultos */}
+      <input ref={avatarFileRef} type="file" accept="image/*" hidden onChange={handleAvatarFile} />
+      <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={doImport} />
+
+      {/* Sheets modais */}
+      {sheet === 'profile' && (
+        <Sheet title="Editar perfil e avatar" onClose={() => setSheet(null)}>
+          <div className="avatar-pick">
+            {AVATARS.map((a) => (
+              <button type="button" key={a} className={`avatar-opt ${user.avatar === a ? 'on' : ''}`} onClick={() => updateProfile({ avatar: a })}>
+                <img src={avatarUrl(a)} alt={AVATAR_NAMES[a] || ''} />
+                {AVATAR_NAMES[a] && <span>{AVATAR_NAMES[a]}</span>}
+              </button>
+            ))}
+            {isCustomAvatar(user.avatar) && (
+              <button type="button" className="avatar-opt on" onClick={() => setGallerySheet(true)}>
+                <img src={avatarUrl(user.avatar)} alt="Galeria" style={{ objectFit: 'cover', imageRendering: 'auto' }} />
+                <span>Galeria</span>
+              </button>
+            )}
+          </div>
+          <div className="row between" style={{ marginBottom: 14, gap: 8 }}>
+            <button type="button" className="btn ghost sm" onClick={() => setGallerySheet(true)}>
+              Escolher da galeria
+            </button>
+            {galleryPerm && (
+              <span className="muted tiny">Galeria: {GALLERY_LEVEL_LABELS[galleryPerm] || galleryPerm}</span>
+            )}
+          </div>
+          <label className="field">
+            <span>Nome</span>
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && updateProfile({ name: name.trim() })} />
+          </label>
+          <label className="field" style={{ marginBottom: 6 }}>
+            <span>{user.pinHash ? 'Alterar PIN (vazio = remover)' : 'Definir PIN (4–6 números)'}</span>
+            <div className="row">
+              <input className="input" type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
+              <button className="btn sm" onClick={async () => {
+                if (pin && pin.length < 4) return toast('PIN muito curto');
+                await updateProfile({ pin });
+                setPin('');
+                toast(pin ? 'PIN salvo' : 'PIN removido');
+              }}>Salvar</button>
+            </div>
+          </label>
+        </Sheet>
+      )}
+
+      {sheet === 'theme' && (
+        <Sheet title="Aparência e tema" onClose={() => setSheet(null)}>
+          <div className="segmented" style={{ marginBottom: 0 }}>
+            {[['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Escuro']].map(([v, l]) => (
+              <button key={v} className={theme === v ? 'active' : ''} onClick={() => setTheme(v)}>{l}</button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+
+      {sheet === 'notifs' && (
+        <Sheet title="Notificações" onClose={() => setSheet(null)}>
+          <div className="row between" style={{ marginBottom: 12 }}>
+            <b className="small">Ativar lembretes</b>
+            <Toggle checked={n.enabled} onChange={enableNotifs} />
+          </div>
+          {!notificationsSupported() && <p className="small muted">Este navegador não suporta notificações.</p>}
+          {n.enabled && (
+            <>
+              <div className="list-item">
+                <div className="grow"><b className="small">Treino do dia</b><div className="muted tiny">Lembrete no horário escolhido</div></div>
+                <input className="input sm" type="time" style={{ width: 110 }} value={n.workoutTime} onChange={(e) => setN({ workoutTime: e.target.value })} />
+              </div>
+              <div className="list-item">
+                <div className="grow"><b className="small">Beber água</b><div className="muted tiny">Até bater a meta</div></div>
+                <Toggle checked={n.waterEnabled} onChange={(v) => setN({ waterEnabled: v })} />
+              </div>
+              {n.waterEnabled && (
+                <div className="grid3" style={{ marginBottom: 6 }}>
+                  <label className="field"><span>A cada</span>
+                    <select className="input sm" value={n.waterInterval} onChange={(e) => setN({ waterInterval: +e.target.value })}>
+                      {[30, 60, 90, 120, 180].map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60}h`}</option>)}
+                    </select>
+                  </label>
+                  <label className="field"><span>Das</span><input className="input sm" type="time" value={n.waterStart} onChange={(e) => setN({ waterStart: e.target.value })} /></label>
+                  <label className="field"><span>Até</span><input className="input sm" type="time" value={n.waterEnd} onChange={(e) => setN({ waterEnd: e.target.value })} /></label>
+                </div>
+              )}
+              <div className="list-item">
+                <div className="grow"><b className="small">Meta de passos</b><div className="muted tiny">Aviso se ainda não bateu a meta</div></div>
+                <input className="input sm" type="time" style={{ width: 110 }} value={n.stepsTime} onChange={(e) => setN({ stepsTime: e.target.value })} />
+              </div>
+              <button className="btn outline sm block" style={{ marginTop: 8 }} onClick={() => notify('Teste GymCats 🐾', 'As notificações estão funcionando!')}>
+                Enviar notificação de teste
+              </button>
+              <p className="muted tiny" style={{ marginTop: 8 }}>
+                {isNative()
+                  ? 'Notificações nativas do Android: disparam mesmo com o app fechado.'
+                  : 'Lembretes funcionam enquanto o GymCats estiver aberto ou em segundo plano.'}
+              </p>
+            </>
+          )}
+        </Sheet>
+      )}
+
+      {sheet === 'health' && (
+        <Sheet title={isNativeHealth() ? 'Health Connect' : 'Google Health'} onClose={() => setSheet(null)}>
+          <p className="muted small" style={{ marginBottom: 12 }}>
+            {isNativeHealth()
+              ? 'Sincroniza passos diários e atividades diretamente pelo Conexão Saúde (Health Connect) do seu Android.'
+              : 'Importa seus passos diários e envia os treinos concluídos para sua conta Google.'}
+          </p>
+          {!isNativeHealth() && (
+            <label className="field">
+              <span>OAuth Client ID (Google Cloud)</span>
+              <input className="input sm" value={clientId} placeholder="xxxx.apps.googleusercontent.com" onChange={(e) => setClientId(e.target.value)} />
+            </label>
+          )}
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn sm" disabled={!isNativeHealth() && !clientId.trim()} onClick={connectGoogle}>
+              <IRefresh width="14" height="14" /> {g.connected ? 'Sincronizar' : 'Conectar'}
+            </button>
+            {isNativeHealth() && (
+              <button className="btn outline sm" onClick={() => openHealthSettings().catch(() => toast('Health Connect não encontrado'))}>Permissões</button>
+            )}
+            {g.connected && !isNativeHealth() && (
+              <button className="btn outline sm" onClick={() => { disconnect(); update((d) => { d.settings.google.connected = false; }); }}>Desconectar</button>
+            )}
+          </div>
+          {g.connected && (
+            <div className="list-item" style={{ marginTop: 10 }}>
+              <div className="grow"><b className="small">Enviar treinos concluídos</b><div className="muted tiny">{isNativeHealth() ? 'Registra gasto calórico no Health Connect' : 'Registra como sessão de musculação'}</div></div>
+              <Toggle checked={g.pushWorkouts} onChange={(v) => update((d) => { d.settings.google.pushWorkouts = v; })} />
+            </div>
+          )}
+          {g.lastSync && <p className="muted tiny" style={{ marginTop: 8 }}>Última sincronização: {new Date(g.lastSync).toLocaleString('pt-BR')}</p>}
+        </Sheet>
+      )}
+
+      {sheet === 'groq' && (
+        <Sheet title="Nutrição por foto (Groq IA)" onClose={() => setSheet(null)}>
+          <p className="muted small" style={{ marginBottom: 12 }}>
+            Use sua chave gratuita da Groq para estimar alimentos, calorias e macros a partir de fotos das refeições.
+          </p>
+          <label className="field">
+            <span>Chave individual da API Groq</span>
+            <div className="row">
+              <input className="input sm" type="password" value={groqKey} placeholder="gsk_..." onChange={(e) => setGroqKey(e.target.value)} />
+              <button className="btn sm" onClick={() => {
+                update((d) => { d.settings.groqApiKey = groqKey.trim(); });
+                toast(groqKey.trim() ? 'Chave Groq salva!' : 'Chave Groq removida');
+              }}>Salvar</button>
+            </div>
+          </label>
+          <p className="muted tiny">
+            Crie sua chave gratuita em <b>console.groq.com/keys</b>. Ela fica salva apenas neste aparelho.
+          </p>
+        </Sheet>
+      )}
+
+      {sheet === 'backup' && (
+        <Sheet title="Backup dos dados" onClose={() => setSheet(null)}>
+          <p className="muted small" style={{ marginBottom: 14 }}>
+            Tudo fica salvo localmente neste aparelho (sem servidor). Exporte o backup para trocar de celular ou restaurar quando precisar.
+          </p>
+          <div className="stack">
+            <button className="btn block" onClick={doExport}>Exportar backup (.json)</button>
+            <button className="btn ghost block" onClick={() => fileRef.current.click()}>Restaurar backup (.json)</button>
+          </div>
+        </Sheet>
+      )}
+
       {goals && <GoalsSheet onClose={() => setGoals(false)} />}
+      {showStreak && <StreakShareModal streak={streak} onClose={() => setShowStreak(false)} />}
+      {gallerySheet && (
+        <GalleryPermissionSheet
+          current={galleryPerm}
+          onChoose={handleGalleryPermission}
+          onClose={() => setGallerySheet(false)}
+        />
+      )}
     </>
+  );
+}
+
+function SettingsRow({ icon, title, sub, onClick }) {
+  return (
+    <button type="button" className="settings-row" onClick={onClick}>
+      <span className="settings-row-ico">{icon}</span>
+      <div className="grow" style={{ textAlign: 'left' }}>
+        <div className="small" style={{ fontWeight: 700 }}>{title}</div>
+        {sub && <div className="muted tiny ellipsis">{sub}</div>}
+      </div>
+      <IChevR width="16" height="16" className="muted" />
+    </button>
   );
 }
