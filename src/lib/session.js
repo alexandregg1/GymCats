@@ -20,6 +20,8 @@ export function sessionExerciseFrom(ex, logs) {
     muscle: ex.muscle || 'other',
     rest: +ex.rest || 60,
     notes: ex.notes || '',
+    ...(ex.exerciseId ? { exerciseId: ex.exerciseId } : {}),
+    ...(ex.gifUrl ? { gifUrl: ex.gifUrl } : {}),
     sets: Array.from({ length: n }, (_, i) => ({
       reps: last?.[i]?.reps ?? last?.[last.length - 1]?.reps ?? (parseInt(ex.reps) || 10),
       weight: last?.[i]?.weight ?? last?.[last.length - 1]?.weight ?? (+ex.weight || 0),

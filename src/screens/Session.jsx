@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore, computeStreak } from '../lib/store.jsx';
 import { fmtDuration, todayKey, uid } from '../lib/date.js';
 import { MUSCLES } from '../lib/muscles.js';
-import { searchExerciseDb, translateInstructions } from '../lib/exercisedb.js';
+import { findBestExerciseMatch, translateInstructions } from '../lib/exercisedb.js';
 import ExercisePicker from '../components/ExercisePicker.jsx';
 import { sessionExerciseFrom } from '../lib/session.js';
 import { navigate } from '../lib/router.js';
@@ -90,8 +90,7 @@ export default function Session() {
     if (!ex) return;
     setHowTo({ loading: true, name: ex.name, gifUrl: ex.gifUrl || '', instructions: [] });
     try {
-      const hits = await searchExerciseDb(ex.name, { limit: 3 });
-      const match = hits[0];
+      const match = await findBestExerciseMatch(ex);
       if (!match) {
         setHowTo({ loading: false, name: ex.name, gifUrl: ex.gifUrl || '', instructions: [] });
         return;
@@ -102,7 +101,7 @@ export default function Session() {
       setHowTo({
         loading: false,
         name: ex.name,
-        gifUrl: ex.gifUrl || match.gifUrl || '',
+        gifUrl: match.gifUrl || ex.gifUrl || '',
         instructions: translated,
       });
     } catch {
@@ -118,6 +117,7 @@ export default function Session() {
           name: picked.name,
           muscle: picked.muscle,
           gifUrl: picked.gifUrl || '',
+          exerciseId: picked.exerciseId || '',
         };
       });
       toast(`Substituído por ${picked.name}`);

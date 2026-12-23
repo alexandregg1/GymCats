@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { MUSCLES, MUSCLE_KEYS, EXERCISE_LIBRARY, guessMuscle } from '../lib/muscles.js';
-import { fetchExercisesByMuscle, searchExerciseDb, translateInstructions } from '../lib/exercisedb.js';
+import { fetchExercisesByMuscle, searchExerciseDb, translateInstructions, getKnownGifUrl, getKnownExerciseId } from '../lib/exercisedb.js';
 import { Sheet, toast } from './UI.jsx';
 import { IChevL, IPlus, ICheck } from './Icons.jsx';
 
@@ -12,6 +12,24 @@ const StarIcon = ({ filled }) => (
     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
   </svg>
 );
+
+function ExerciseThumb({ ex }) {
+  const [broken, setBroken] = useState(false);
+  const src = !broken ? (ex.gifUrl || getKnownGifUrl(ex.name)) : '';
+  if (src) {
+    return <img className="ex-thumb" src={src} alt="" loading="lazy" onError={() => setBroken(true)} />;
+  }
+  const m = MUSCLES[ex.muscle];
+  if (m?.img) {
+    return (
+      <div className="ex-thumb anatomy-thumb">
+        <img src={`./assets/anatomy/${m.side}_model.png`} alt="" className="base" />
+        <img src={`./assets/anatomy/${m.img}`} alt="" className="hi" />
+      </div>
+    );
+  }
+  return <div className="ex-thumb placeholder">{(m?.label || '?').slice(0, 2)}</div>;
+}
 
 /**
  * Seletor visual de exercícios inspirado em grade de grupos musculares + ExerciseDB (GIFs e instruções),
@@ -85,8 +103,8 @@ export default function ExercisePicker({ onClose, onSelect }) {
     setApiState((s) => ({ ...s, loading: true, error: false }));
     const timer = setTimeout(() => {
       const req = trimmed.length >= 2
-        ? searchExerciseDb(trimmed, { signal: ctrl.signal, limit: 25 })
-        : fetchExercisesByMuscle(group, { signal: ctrl.signal, limit: 30 });
+        ? searchExerciseDb(trimmed, { signal: ctrl.signal, limit: 25, muscleHint: group || undefined })
+        : fetchExercisesByMuscle(group, { signal: ctrl.signal, limit: 25 });
       req
         .then((items) => setApiState({ items, loading: false, error: false }))
         .catch((err) => {
@@ -110,11 +128,13 @@ export default function ExercisePicker({ onClose, onSelect }) {
   };
 
   const pick = (ex) => {
+    const exerciseId = ex.exerciseId || getKnownExerciseId(ex.name) || '';
+    const gifUrl = ex.gifUrl || getKnownGifUrl(ex.name) || '';
     onSelect({
       name: ex.name,
       muscle: ex.muscle || guessMuscle(ex.name),
-      ...(ex.gifUrl ? { gifUrl: ex.gifUrl } : {}),
-      ...(ex.exerciseId ? { exerciseId: ex.exerciseId } : {}),
+      ...(gifUrl ? { gifUrl } : {}),
+      ...(exerciseId ? { exerciseId } : {}),
     });
   };
 
@@ -320,11 +340,7 @@ export default function ExercisePicker({ onClose, onSelect }) {
             const isFav = favorites.has(ex.name);
             return (
               <div className="list-item" key={ex.id || ex.name} style={{ cursor: 'pointer' }} onClick={() => pick(ex)}>
-                {ex.gifUrl ? (
-                  <img className="ex-thumb" src={ex.gifUrl} alt="" loading="lazy" />
-                ) : (
-                  <div className="ex-thumb placeholder">{(MUSCLES[ex.muscle]?.label || '?').slice(0, 2)}</div>
-                )}
+                <ExerciseThumb ex={ex} />
                 <div className="grow">
                   <div className="small ellipsis" style={{ fontWeight: 600 }}>{ex.name}</div>
                   <div className="muted tiny">

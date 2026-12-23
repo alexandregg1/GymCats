@@ -7,7 +7,7 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
-def runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+def runNumber = (System.getenv("APP_RUN_NUMBER") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 def hasKeystore = System.getenv("KEYSTORE_PATH") != null && file(System.getenv("KEYSTORE_PATH")).exists()
 
 android {

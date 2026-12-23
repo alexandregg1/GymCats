@@ -1,12 +1,15 @@
 /**
  * Integração com ExerciseDB v1 API (uso pessoal / não comercial — atribuição AscendAPI).
  * Endpoint gratuito: https://oss.exercisedb.dev/api/v1/exercises
- * Inclui tradução instantânea de nomes de exercícios para PT-BR e tradução sob demanda das instruções.
+ * Inclui tradução instantânea PT-BR, filtro AND por relevância, IDs canônicos verificados
+ * e tradução sob demanda das instruções.
  */
 import { guessMuscle } from './muscles.js';
 
 const BASE = 'https://oss.exercisedb.dev/api/v1/exercises';
+const MEDIA_BASE = 'https://static.exercisedb.dev/media';
 const cache = new Map();
+const idCache = new Map();
 const translationCache = new Map();
 
 // Mapeamento das 12 chaves de MUSCLES do GymCats -> filtro na ExerciseDB v1
@@ -23,6 +26,22 @@ const MUSCLE_TO_QUERY = {
   glutes: { targetMuscles: 'glutes' },
   calves: { bodyParts: 'lower legs' },
   other: { bodyParts: 'cardio' },
+};
+
+// IDs canônicos verificados na ExerciseDB v1 para evitar conflitos em "Como fazer" e miniaturas
+const KNOWN_EXERCISES = {
+  'stiff': 'o6LqKKP', // barbell romanian deadlift
+  'levantamento terra romeno': 'o6LqKKP',
+  'panturrilha sentado': 'bOOdeyc', // Machine Seated Calf Raise
+  'mesa flexora': '17lJ1kr', // Machine Lying Leg Curl
+  'cadeira flexora': 'Zg3XY7P', // Machine Seated Leg Curl
+  'cadeira extensora': 'my33uHU', // Machine Leg Extension
+  'supino reto': 'EIeI8Vf', // barbell bench press
+  'supino inclinado': '3TZduzM', // barbell incline bench press
+  'remada baixa': 'A3P4O0R', // cable seated row
+  'rosca direta': '25GPyDY', // barbell curl
+  'crossover': '0CXGHya', // Cable Crossover
+  'triceps frances': '1cTf2Ux', // EZ-Bar Standing French Press
 };
 
 const TARGET_TO_MUSCLE = {
@@ -78,53 +97,61 @@ const EQUIP_PT = {
   weighted: 'Com carga',
 };
 
-// Tradução rápida PT -> EN para buscas na ExerciseDB
-const PT_TO_EN = [
-  ['supino inclinado', 'incline bench press'],
-  ['supino declinado', 'decline bench press'],
-  ['supino', 'bench press'],
-  ['crucifixo', 'fly'],
-  ['voador', 'pec deck'],
-  ['flexao de braco', 'push up'],
-  ['flexao', 'push up'],
-  ['desenvolvimento', 'shoulder press'],
-  ['elevacao lateral', 'lateral raise'],
-  ['elevacao frontal', 'front raise'],
-  ['encolhimento', 'shrug'],
-  ['rosca martelo', 'hammer curl'],
-  ['rosca scott', 'preacher curl'],
-  ['rosca punho', 'wrist curl'],
-  ['rosca', 'curl'],
-  ['triceps corda', 'rope pushdown'],
-  ['triceps pulley', 'pushdown'],
-  ['triceps testa', 'skull crusher'],
-  ['triceps frances', 'french press'],
-  ['mergulho', 'dip'],
-  ['puxada', 'pulldown'],
-  ['remada', 'row'],
-  ['barra fixa', 'pull up'],
-  ['levantamento terra', 'deadlift'],
-  ['terra', 'deadlift'],
-  ['agachamento bulgaro', 'bulgarian split squat'],
-  ['agachamento', 'squat'],
-  ['cadeira extensora', 'leg extension'],
-  ['extensora', 'leg extension'],
-  ['mesa flexora', 'leg curl'],
-  ['cadeira flexora', 'leg curl'],
-  ['flexora', 'leg curl'],
-  ['stiff', 'romanian deadlift'],
-  ['afundo', 'lunge'],
-  ['passada', 'lunge'],
-  ['elevacao pelvica', 'hip thrust'],
-  ['abdutora', 'abduction'],
-  ['adutora', 'adduction'],
-  ['panturrilha', 'calf raise'],
-  ['abdominal', 'crunch'],
-  ['prancha', 'plank'],
-  ['gluteo', 'glute'],
-  ['peito', 'chest'],
-  ['costas', 'back'],
-  ['ombro', 'shoulder'],
+// Regras de busca PT -> consulta focada na ExerciseDB (evita poluição OR da API)
+const SEARCH_RULES = [
+  { pt: 'mesa flexora', apiName: 'curl', required: ['lying', 'curl'], filter: { targetMuscles: 'hamstrings' } },
+  { pt: 'cadeira flexora', apiName: 'curl', required: ['seated', 'curl'], filter: { targetMuscles: 'hamstrings' } },
+  { pt: 'flexora', apiName: 'curl', required: ['curl'], filter: { targetMuscles: 'hamstrings' } },
+  { pt: 'cadeira extensora', apiName: 'extension', required: ['leg', 'extension'], filter: { targetMuscles: 'quadriceps' } },
+  { pt: 'extensora', apiName: 'extension', required: ['leg', 'extension'], filter: { targetMuscles: 'quadriceps' } },
+  { pt: 'stiff', apiName: 'romanian', required: ['deadlift'] },
+  { pt: 'panturrilha sentado', apiName: 'calf', required: ['seated', 'calf', 'raise'], filter: { bodyParts: 'lower legs' } },
+  { pt: 'panturrilha em pe', apiName: 'calf', required: ['standing', 'calf', 'raise'], filter: { bodyParts: 'lower legs' } },
+  { pt: 'panturrilha', apiName: 'calf', required: ['calf', 'raise'], filter: { bodyParts: 'lower legs' } },
+  { pt: 'supino inclinado', apiName: 'incline', required: ['incline', 'press'], filter: { bodyParts: 'chest' } },
+  { pt: 'supino declinado', apiName: 'decline', required: ['decline', 'press'], filter: { bodyParts: 'chest' } },
+  { pt: 'supino reto', apiName: 'bench', required: ['bench', 'press'], filter: { bodyParts: 'chest' } },
+  { pt: 'supino', apiName: 'bench', required: ['press'], filter: { bodyParts: 'chest' } },
+  { pt: 'crucifixo', apiName: 'fly', required: ['fly'], filter: { bodyParts: 'chest' } },
+  { pt: 'voador', apiName: 'fly', required: ['fly'], filter: { bodyParts: 'chest' } },
+  { pt: 'peck deck', apiName: 'fly', required: ['fly'], filter: { bodyParts: 'chest' } },
+  { pt: 'crossover', apiName: 'crossover', required: ['crossover'], filter: { bodyParts: 'chest' } },
+  { pt: 'flexao de braco', apiName: 'push', required: ['push'], filter: { bodyParts: 'chest' } },
+  { pt: 'flexao', apiName: 'push', required: ['push'], filter: { bodyParts: 'chest' } },
+  { pt: 'elevacao lateral', apiName: 'lateral', required: ['lateral', 'raise'], filter: { bodyParts: 'shoulders' } },
+  { pt: 'elevacao frontal', apiName: 'front', required: ['front', 'raise'], filter: { bodyParts: 'shoulders' } },
+  { pt: 'desenvolvimento', apiName: 'press', required: ['press'], filter: { bodyParts: 'shoulders' } },
+  { pt: 'encolhimento', apiName: 'shrug', required: ['shrug'] },
+  { pt: 'rosca martelo', apiName: 'hammer', required: ['hammer', 'curl'], filter: { targetMuscles: 'biceps' } },
+  { pt: 'rosca scott', apiName: 'preacher', required: ['preacher', 'curl'], filter: { targetMuscles: 'biceps' } },
+  { pt: 'rosca punho', apiName: 'wrist', required: ['wrist', 'curl'], filter: { bodyParts: 'lower arms' } },
+  { pt: 'rosca', apiName: 'curl', required: ['curl'], filter: { targetMuscles: 'biceps' } },
+  { pt: 'triceps corda', apiName: 'pushdown', required: ['pushdown'], filter: { targetMuscles: 'triceps' } },
+  { pt: 'triceps pulley', apiName: 'pushdown', required: ['pushdown'], filter: { targetMuscles: 'triceps' } },
+  { pt: 'triceps testa', apiName: 'skull', required: ['skull'], filter: { targetMuscles: 'triceps' } },
+  { pt: 'triceps frances', apiName: 'french', required: ['french'], filter: { targetMuscles: 'triceps' } },
+  { pt: 'triceps', apiName: 'tricep', required: [], filter: { targetMuscles: 'triceps' } },
+  { pt: 'mergulho', apiName: 'dip', required: ['dip'] },
+  { pt: 'puxada', apiName: 'pulldown', required: ['pulldown'], filter: { bodyParts: 'back' } },
+  { pt: 'remada baixa', apiName: 'seated', required: ['seated', 'row'], filter: { bodyParts: 'back' } },
+  { pt: 'remada curvada', apiName: 'bent', required: ['row'], filter: { bodyParts: 'back' } },
+  { pt: 'remada unilateral', apiName: 'row', required: ['row'], filter: { bodyParts: 'back' } },
+  { pt: 'remada', apiName: 'row', required: ['row'], filter: { bodyParts: 'back' } },
+  { pt: 'barra fixa', apiName: 'pull', required: ['pull'], filter: { bodyParts: 'back' } },
+  { pt: 'levantamento terra', apiName: 'deadlift', required: ['deadlift'] },
+  { pt: 'terra', apiName: 'deadlift', required: ['deadlift'] },
+  { pt: 'agachamento bulgaro', apiName: 'split', required: ['split', 'squat'], filter: { bodyParts: 'upper legs' } },
+  { pt: 'hack squat', apiName: 'hack', required: ['hack', 'squat'], filter: { bodyParts: 'upper legs' } },
+  { pt: 'agachamento', apiName: 'squat', required: ['squat'], filter: { bodyParts: 'upper legs' } },
+  { pt: 'leg press', apiName: 'press', required: ['leg', 'press'], filter: { bodyParts: 'upper legs' } },
+  { pt: 'afundo', apiName: 'lunge', required: ['lunge'], filter: { bodyParts: 'upper legs' } },
+  { pt: 'passada', apiName: 'lunge', required: ['lunge'], filter: { bodyParts: 'upper legs' } },
+  { pt: 'elevacao pelvica', apiName: 'thrust', required: ['thrust'], filter: { targetMuscles: 'glutes' } },
+  { pt: 'abdutora', apiName: 'abduction', required: ['abduction'] },
+  { pt: 'adutora', apiName: 'adduction', required: ['adduction'] },
+  { pt: 'gluteo', apiName: 'glute', required: [], filter: { targetMuscles: 'glutes' } },
+  { pt: 'abdominal', apiName: 'crunch', required: ['crunch'], filter: { bodyParts: 'waist' } },
+  { pt: 'prancha', apiName: 'plank', required: ['plank'], filter: { bodyParts: 'waist' } },
 ];
 
 // Equipamentos extraídos do nome em inglês para posicionar no final em português natural
@@ -315,8 +342,21 @@ const MODIFIERS_PT = [
 ];
 
 const norm = (s = '') => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-
 const capitalize = (s = '') => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+
+export function getKnownExerciseId(name = '') {
+  const n = norm(name);
+  if (KNOWN_EXERCISES[n]) return KNOWN_EXERCISES[n];
+  for (const [k, id] of Object.entries(KNOWN_EXERCISES)) {
+    if (n === k || (k.length >= 5 && n.includes(k))) return id;
+  }
+  return null;
+}
+
+export function getKnownGifUrl(name = '') {
+  const id = getKnownExerciseId(name);
+  return id ? `${MEDIA_BASE}/${id}.gif` : '';
+}
 
 export function translateEquipment(eq) {
   if (!eq) return '';
@@ -329,7 +369,6 @@ export function translateExerciseName(raw = '') {
   let work = String(raw || '').trim();
   if (!work) return '';
 
-  // 1. Extrai equipamento para posicionar ao final em português
   const equips = [];
   for (const [re, pt] of EQUIP_SUFFIX) {
     if (re.test(work)) {
@@ -338,7 +377,6 @@ export function translateExerciseName(raw = '') {
     }
   }
 
-  // 2. Identifica movimento principal
   let movement = '';
   for (const [re, pt] of MOVEMENT_PHRASES) {
     if (re.test(work)) {
@@ -348,7 +386,6 @@ export function translateExerciseName(raw = '') {
     }
   }
 
-  // 3. Traduz modificadores restantes
   for (const [re, pt] of MODIFIERS_PT) {
     work = work.replace(re, pt);
   }
@@ -418,12 +455,75 @@ function normalizeItem(item, fallbackMuscle) {
   };
 }
 
-function toEnglishQuery(q) {
-  const n = norm(q);
-  for (const [pt, en] of PT_TO_EN) {
-    if (n.includes(pt)) return en;
+function buildSearchSpec(query, muscleHint) {
+  const n = norm(query);
+  for (const rule of SEARCH_RULES) {
+    if (n.includes(rule.pt)) {
+      return {
+        apiName: rule.apiName,
+        required: rule.required || [],
+        filter: rule.filter || (muscleHint && MUSCLE_TO_QUERY[muscleHint]) || {},
+        rawNorm: n,
+      };
+    }
   }
-  return n;
+  const tokens = n.split(/\s+/).filter((w) => w.length >= 2);
+  // Usa o termo mais específico (mais longo) na API e filtra todos no cliente
+  const apiName = [...tokens].sort((a, b) => b.length - a.length)[0] || n;
+  return {
+    apiName,
+    required: tokens,
+    filter: (muscleHint && MUSCLE_TO_QUERY[muscleHint]) || {},
+    rawNorm: n,
+  };
+}
+
+function scoreExerciseMatch(item, spec) {
+  const hay = norm(`${item.nameEn} ${item.name}`);
+  const q = spec.rawNorm;
+  let score = 0;
+
+  for (const req of spec.required || []) {
+    if (hay.includes(req)) score += 30;
+    else score -= 40;
+  }
+
+  const wantsSingle = /unilateral|single|one\s*(arm|leg)|serrote|alternad/.test(q);
+  const isSingle = /single[-\s]?(leg|arm)|one[-\s]?(leg|arm)|unilateral/.test(hay);
+  if (isSingle && !wantsSingle) score -= 35;
+  if (isSingle && wantsSingle) score += 25;
+
+  const wantsStretch = /alongamento|stretch/.test(q);
+  if (/stretch|alongamento/.test(hay) && !wantsStretch) score -= 50;
+
+  const wantsSeated = /sentad|cadeira|seated/.test(q);
+  const wantsStanding = /em pe|standing/.test(q);
+  const wantsLying = /deitad|mesa|lying/.test(q);
+  if (wantsSeated) {
+    if (/seated|sentad/.test(hay)) score += 35;
+    if (/standing|lying/.test(hay)) score -= 30;
+  }
+  if (wantsStanding) {
+    if (/standing|em pe/.test(hay)) score += 35;
+    if (/seated|lying/.test(hay)) score -= 30;
+  }
+  if (wantsLying) {
+    if (/lying|deitad/.test(hay)) score += 35;
+    if (/seated|standing/.test(hay)) score -= 30;
+  }
+
+  if (/on knees|assisted|rocking/.test(hay) && !/ajoelhad|assistid/.test(q)) score -= 20;
+  // Prefere nomes canônicos mais curtos
+  score -= Math.min(20, (item.nameEn || '').length * 0.35);
+  return score;
+}
+
+async function fetchJsonSafe(url, { signal } = {}) {
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`ExerciseDB HTTP ${res.status}`);
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('json')) throw new Error('Resposta inválida da ExerciseDB');
+  return res.json();
 }
 
 async function fetchExercises(paramsObj, { signal, fallbackMuscle } = {}) {
@@ -431,22 +531,64 @@ async function fetchExercises(paramsObj, { signal, fallbackMuscle } = {}) {
   const key = params.toString();
   if (cache.has(key)) return cache.get(key);
 
-  const res = await fetch(`${BASE}?${key}`, { signal });
-  if (!res.ok) throw new Error(`ExerciseDB HTTP ${res.status}`);
-  const json = await res.json();
+  const json = await fetchJsonSafe(`${BASE}?${key}`, { signal });
   const list = (json?.data || []).map((it) => normalizeItem(it, fallbackMuscle));
   cache.set(key, list);
   return list;
 }
 
-export async function fetchExercisesByMuscle(muscleKey, { signal, limit = 30 } = {}) {
+export async function fetchExerciseById(exerciseId, { signal } = {}) {
+  if (!exerciseId) return null;
+  if (idCache.has(exerciseId)) return idCache.get(exerciseId);
+  const json = await fetchJsonSafe(`${BASE}/${encodeURIComponent(exerciseId)}`, { signal });
+  if (!json?.data) return null;
+  const item = normalizeItem(json.data);
+  idCache.set(exerciseId, item);
+  return item;
+}
+
+export async function fetchExercisesByMuscle(muscleKey, { signal, limit = 25 } = {}) {
   const filter = MUSCLE_TO_QUERY[muscleKey];
   if (!filter) return [];
   return fetchExercises({ ...filter, limit: String(limit) }, { signal, fallbackMuscle: muscleKey });
 }
 
-export async function searchExerciseDb(query, { signal, limit = 25 } = {}) {
-  const en = toEnglishQuery(query);
-  if (en.length < 2) return [];
-  return fetchExercises({ name: en, limit: String(limit) }, { signal });
+export async function searchExerciseDb(query, { signal, limit = 25, muscleHint } = {}) {
+  const spec = buildSearchSpec(query, muscleHint);
+  if (!spec.apiName || spec.apiName.length < 2) return [];
+
+  const rawList = await fetchExercises(
+    { name: spec.apiName, ...spec.filter, limit: String(limit) },
+    { signal, fallbackMuscle: muscleHint }
+  );
+
+  // Filtra AND (quando possível) e ordena por relevância
+  const scored = rawList.map((it) => ({ it, score: scoreExerciseMatch(it, spec) }));
+  const strict = scored.filter(({ it }) => {
+    if (!spec.required.length) return true;
+    const hay = norm(`${it.nameEn} ${it.name}`);
+    return spec.required.every((r) => hay.includes(r));
+  });
+  const pool = strict.length > 0 ? strict : scored.filter((x) => x.score > -35);
+  pool.sort((a, b) => b.score - a.score);
+  return pool.slice(0, limit).map((x) => x.it);
+}
+
+/** Busca o exercício mais fiel possível para a função "Como fazer" durante o treino */
+export async function findBestExerciseMatch(exercise, { signal } = {}) {
+  const name = typeof exercise === 'string' ? exercise : (exercise?.name || '');
+  const muscle = typeof exercise === 'object' ? exercise?.muscle : undefined;
+  const directId = (typeof exercise === 'object' && exercise?.exerciseId) || getKnownExerciseId(name);
+
+  if (directId) {
+    try {
+      const exact = await fetchExerciseById(directId, { signal });
+      if (exact) return exact;
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+    }
+  }
+
+  const hits = await searchExerciseDb(name, { signal, limit: 25, muscleHint: muscle });
+  return hits[0] || null;
 }
