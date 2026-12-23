@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { MUSCLES, MUSCLE_KEYS, EXERCISE_LIBRARY, guessMuscle } from '../lib/muscles.js';
-import { fetchExercisesByMuscle, searchExerciseDb, translateInstructions, getKnownGifUrl, getKnownExerciseId } from '../lib/exercisedb.js';
+import {
+  getLocalExercisesByMuscle,
+  searchLocalExercises,
+  searchExerciseDbOnline,
+  translateInstructions,
+  getKnownGifUrl,
+  getKnownExerciseId,
+} from '../lib/exercisedb.js';
 import { Sheet, toast } from './UI.jsx';
 import { IChevL, IPlus, ICheck } from './Icons.jsx';
 
@@ -92,32 +99,64 @@ export default function ExercisePicker({ onClose, onSelect }) {
       .map(([k]) => meta.get(k));
   }, [data.logs, data.workouts]);
 
-  // Busca online na ExerciseDB quando o usuário entra num grupo muscular ou digita uma busca
+  // Resultados locais instantâneos (banco interno híbrido de 583 exercícios + customizados)
+  const localMatches = useMemo(() => {
+    const trimmed = q.trim();
+    const seen = new Set();
+    const merged = [];
+    const add = (ex) => {
+      const k = ex.exerciseId || norm(ex.name);
+      if (seen.has(k)) return;
+      seen.add(k);
+      merged.push(ex);
+    };
+
+    for (const ex of customExercises) {
+      if (group && ex.muscle !== group) continue;
+      if (trimmed && !norm(ex.name).includes(norm(trimmed))) continue;
+      add(ex);
+    }
+
+    const dbHits = trimmed
+      ? searchLocalExercises(trimmed, { muscleHint: group || undefined, limit: 40 })
+      : group
+        ? getLocalExercisesByMuscle(group)
+        : [];
+    for (const ex of dbHits) add(ex);
+
+    for (const ex of EXERCISE_LIBRARY) {
+      if (group && ex.muscle !== group) continue;
+      if (trimmed && !norm(ex.name).includes(norm(trimmed))) continue;
+      const knownId = getKnownExerciseId(ex.name);
+      if (knownId && seen.has(knownId)) continue;
+      add(ex);
+    }
+    return merged;
+  }, [customExercises, group, q]);
+
+  // Fallback online na ExerciseDB apenas quando o usuário digita algo que não existe no banco local
   useEffect(() => {
     const trimmed = q.trim();
-    if (!group && trimmed.length < 2) {
+    if (trimmed.length < 3 || localMatches.length > 0) {
       setApiState({ items: [], loading: false, error: false });
       return;
     }
     const ctrl = new AbortController();
-    setApiState((s) => ({ ...s, loading: true, error: false }));
+    setApiState({ items: [], loading: true, error: false });
     const timer = setTimeout(() => {
-      const req = trimmed.length >= 2
-        ? searchExerciseDb(trimmed, { signal: ctrl.signal, limit: 25, muscleHint: group || undefined })
-        : fetchExercisesByMuscle(group, { signal: ctrl.signal, limit: 25 });
-      req
+      searchExerciseDbOnline(trimmed, { signal: ctrl.signal, limit: 15 })
         .then((items) => setApiState({ items, loading: false, error: false }))
         .catch((err) => {
           if (err?.name === 'AbortError') return;
           setApiState({ items: [], loading: false, error: true });
         });
-    }, trimmed.length >= 2 ? 350 : 0);
+    }, 350);
 
     return () => {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [group, q]);
+  }, [q, localMatches.length]);
 
   const toggleFav = (e, name) => {
     e.stopPropagation();
@@ -153,19 +192,6 @@ export default function ExercisePicker({ onClose, onSelect }) {
     pick(created);
   };
 
-  // Lista combinada para exibição (locais PT-BR + custom + ExerciseDB)
-  const localPool = useMemo(() => {
-    const seen = new Set();
-    const all = [];
-    for (const ex of [...customExercises, ...EXERCISE_LIBRARY]) {
-      const k = norm(ex.name);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      all.push(ex);
-    }
-    return all;
-  }, [customExercises]);
-
   const showMuscleGrid = tab === 'all' && !group && !q.trim() && !favOnly;
 
   const list = useMemo(() => {
@@ -174,26 +200,9 @@ export default function ExercisePicker({ onClose, onSelect }) {
     if (tab === 'mine') {
       base = customExercises;
     } else if (tab === 'popular' && !trimmed && !group) {
-      base = mostUsed.length ? mostUsed : EXERCISE_LIBRARY.slice(0, 15);
+      base = mostUsed.length ? mostUsed : searchLocalExercises('', { limit: 25 });
     } else {
-      const seen = new Set();
-      const merged = [];
-      const addIfNew = (ex) => {
-        const k = norm(ex.name);
-        if (seen.has(k)) return;
-        seen.add(k);
-        merged.push(ex);
-      };
-      for (const ex of localPool) {
-        if (group && ex.muscle !== group) continue;
-        if (trimmed && !norm(ex.name).includes(trimmed)) continue;
-        addIfNew(ex);
-      }
-      for (const ex of apiState.items) {
-        if (group && ex.muscle !== group) continue;
-        addIfNew(ex);
-      }
-      base = merged;
+      base = localMatches.length ? localMatches : apiState.items;
     }
     if (trimmed && (tab === 'mine' || tab === 'popular')) {
       base = base.filter((ex) => norm(ex.name).includes(trimmed));
@@ -202,7 +211,7 @@ export default function ExercisePicker({ onClose, onSelect }) {
       base = base.filter((ex) => favorites.has(ex.name));
     }
     return base;
-  }, [tab, group, q, favOnly, customExercises, mostUsed, localPool, apiState.items, favorites]);
+  }, [tab, group, q, favOnly, customExercises, mostUsed, localMatches, apiState.items, favorites]);
 
   if (preview) {
     return (
@@ -315,7 +324,7 @@ export default function ExercisePicker({ onClose, onSelect }) {
         <div className="ex-picker-grid">
           {MUSCLE_KEYS.map((k) => {
             const m = MUSCLES[k];
-            const count = localPool.filter((e) => e.muscle === k).length;
+            const count = getLocalExercisesByMuscle(k).length;
             return (
               <button type="button" key={k} className="ex-muscle-card" onClick={() => setGroup(k)}>
                 <div className="ex-muscle-preview">
@@ -329,7 +338,7 @@ export default function ExercisePicker({ onClose, onSelect }) {
                   )}
                 </div>
                 <div className="ex-muscle-name">{m.label}</div>
-                <div className="muted tiny">{count}+ exercícios</div>
+                <div className="muted tiny">{count} exercícios</div>
               </button>
             );
           })}

@@ -1,5 +1,6 @@
 import { uid } from './date.js';
 import { navigate } from './router.js';
+import { matchLocalExercise } from './exercisedb.js';
 
 /** Último registro de carga/repetições para um exercício (pelo nome) */
 export function lastPerformance(logs, name) {
@@ -14,14 +15,17 @@ export function lastPerformance(logs, name) {
 export function sessionExerciseFrom(ex, logs) {
   const last = lastPerformance(logs, ex.name);
   const n = Math.max(1, +ex.sets || 3);
+  const matched = !ex.exerciseId ? matchLocalExercise(ex.name, ex.muscle) : null;
+  const exerciseId = ex.exerciseId || matched?.exerciseId || '';
+  const gifUrl = ex.gifUrl || matched?.gifUrl || '';
   return {
     id: uid(),
     name: ex.name,
-    muscle: ex.muscle || 'other',
+    muscle: ex.muscle || matched?.muscle || 'other',
     rest: +ex.rest || 60,
     notes: ex.notes || '',
-    ...(ex.exerciseId ? { exerciseId: ex.exerciseId } : {}),
-    ...(ex.gifUrl ? { gifUrl: ex.gifUrl } : {}),
+    ...(exerciseId ? { exerciseId } : {}),
+    ...(gifUrl ? { gifUrl } : {}),
     sets: Array.from({ length: n }, (_, i) => ({
       reps: last?.[i]?.reps ?? last?.[last.length - 1]?.reps ?? (parseInt(ex.reps) || 10),
       weight: last?.[i]?.weight ?? last?.[last.length - 1]?.weight ?? (+ex.weight || 0),

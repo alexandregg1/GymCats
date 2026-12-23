@@ -1,5 +1,6 @@
 // Importação de treinos: TXT, PDF (pdf.js) e foto (OCR com tesseract.js)
 import { guessMuscle } from './muscles.js';
+import { matchLocalExercise } from './exercisedb.js';
 import { uid } from './date.js';
 
 export async function extractText(file, onProgress = () => {}) {
@@ -200,17 +201,21 @@ export function parseWorkoutText(text) {
       continue;
     }
     if (!ex) continue;
-    // Linha sem séries/reps e muito longa provavelmente é texto descritivo
-    if (!ex.matched && (ex.name.split(' ').length > 6 || (guessMuscle(ex.name) === 'other' && ex.name.split(' ').length > 3))) continue;
+    const guessed = guessMuscle(ex.name);
+    const dbMatch = matchLocalExercise(ex.name, guessed !== 'other' ? guessed : undefined);
+    // Linha sem séries/reps e muito longa provavelmente é texto descritivo (exceto se existir no banco local)
+    if (!ex.matched && !dbMatch && (ex.name.split(' ').length > 6 || (guessed === 'other' && ex.name.split(' ').length > 3))) continue;
     if (!cur) ensure();
     cur.exercises.push({
       id: uid(),
       name: ex.name,
-      muscle: guessMuscle(ex.name),
+      muscle: dbMatch?.muscle || guessed,
       sets: ex.sets || 3,
       reps: ex.reps || '10',
       weight: ex.weight || '',
       rest: ex.rest || 60,
+      ...(dbMatch?.exerciseId ? { exerciseId: dbMatch.exerciseId } : {}),
+      ...(dbMatch?.gifUrl ? { gifUrl: dbMatch.gifUrl } : {}),
     });
   }
   return workouts.filter((w) => w.exercises.length);
