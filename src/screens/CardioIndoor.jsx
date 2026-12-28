@@ -4,6 +4,13 @@ import { prepareActivityById, calcIndoorCardio } from '../lib/cardio.js';
 import { formatClock } from '../lib/geo.js';
 import { todayKey, uid } from '../lib/date.js';
 import { notify } from '../lib/notifications.js';
+import {
+  loadCardioLaunchConfig,
+  clearCardioLaunchConfig,
+  runBlockTypeMeta,
+  useKeepScreenOn,
+  useLockscreenCardioSession,
+} from '../lib/cardioRuntime.js';
 import { goBack, navigate } from '../lib/router.js';
 import {
   IChevL, IPlay, IPause, IStop, ICheck,
@@ -45,6 +52,15 @@ export default function CardioIndoor({
   const [accDistKm, setAccDistKm] = useState(0);
   const [accSteps, setAccSteps] = useState(0);
   const [finalDistInput, setFinalDistInput] = useState('');
+
+  // Configurações opcionais (nome personalizado, blocos de corrida, tela bloqueada e wake lock)
+  const launchCfg = useMemo(() => loadCardioLaunchConfig(), []);
+  const customTitle = launchCfg.customName || '';
+  const runStages = launchCfg.runBlocks || [];
+  const [stageIdx, setStageIdx] = useState(0);
+  const [stageStart, setStageStart] = useState({ elapsed: 0, distKm: 0 });
+  const currentStage = runStages[stageIdx] || null;
+  const stageMeta = currentStage ? runBlockTypeMeta(currentStage.type) : null;
 
   const speedRef = useRef(speed);
   speedRef.current = speed;
@@ -90,6 +106,52 @@ export default function CardioIndoor({
   const kcal = Math.round(accKcal);
   const distanceKm = Math.round(accDistKm * 100) / 100;
   const steps = Math.round(accSteps);
+
+  // Manter tela ligada + controle na tela bloqueada (estilo player de música)
+  useKeepScreenOn(!!launchCfg.keepScreenOn && !showSummary);
+  const lockTitle = customTitle || `${activity.label} · ${activity.indoorLabel}`;
+  const lockSubtitle = `${formatClock(elapsed)} · ${kcal} kcal${activity.speedUnit === 'km/h' ? ` · ${distanceKm.toFixed(2).replace('.', ',')} km` : ''}`;
+  useLockscreenCardioSession({
+    enabled: !!launchCfg.lockscreenMode,
+    active: !showSummary,
+    paused: !running,
+    title: lockTitle,
+    subtitle: lockSubtitle,
+    onTogglePause: (shouldPlay) => setRunning(shouldPlay),
+  });
+
+  // Progresso e avanço automático dos blocos de corrida
+  const stageElapsed = Math.max(0, elapsed - stageStart.elapsed);
+  const stageDistKm = Math.max(0, distanceKm - stageStart.distKm);
+  const stageProgressPct = useMemo(() => {
+    if (!currentStage || currentStage.measure === 'free') return 0;
+    const target = Math.max(0.01, +currentStage.value || 0);
+    if (currentStage.measure === 'time') return Math.min(100, (stageElapsed / (target * 60)) * 100);
+    if (currentStage.measure === 'distance') return Math.min(100, (stageDistKm / target) * 100);
+    return 0;
+  }, [currentStage, stageElapsed, stageDistKm]);
+
+  const advanceStage = () => {
+    if (stageIdx + 1 < runStages.length) {
+      const next = runStages[stageIdx + 1];
+      const nextMeta = runBlockTypeMeta(next.type);
+      setStageIdx(stageIdx + 1);
+      setStageStart({ elapsed, distKm: distanceKm });
+      navigator.vibrate?.([150, 80, 150]);
+      notify('Próximo bloco!', `${nextMeta.label}${next.targetPace ? ` · Ritmo alvo ${next.targetPace}/km` : ''}`, 'cardio-block');
+      toast(`Bloco ${stageIdx + 2}/${runStages.length}: ${nextMeta.label}`);
+    } else {
+      setStageIdx(runStages.length);
+      navigator.vibrate?.([200, 100, 200]);
+      toast('Todos os blocos de corrida foram concluídos!');
+    }
+  };
+
+  useEffect(() => {
+    if (!running || !currentStage || currentStage.measure === 'free') return;
+    if (stageProgressPct >= 100) advanceStage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, stageProgressPct, stageIdx]);
 
   const goalProgress = useMemo(() => {
     if (goal === 'free' || targetVal <= 0) return null;
@@ -152,7 +214,7 @@ export default function CardioIndoor({
       id: uid(),
       date: today,
       typeId: activity.indoorTypeId,
-      name: `${activity.label} (${activity.indoorLabel})`,
+      name: customTitle || `${activity.label} (${activity.indoorLabel})`,
       icon: activity.icon,
       mode: 'indoor',
       indoorLabel: activity.indoorLabel,
@@ -163,6 +225,7 @@ export default function CardioIndoor({
       weightKg,
       createdAt: Date.now(),
     };
+    clearCardioLaunchConfig();
     update((d) => {
       d.cardioLogs = d.cardioLogs || [];
       d.cardioLogs.push(entry);
@@ -191,7 +254,7 @@ export default function CardioIndoor({
         <div className="gps-header-title">
           <span className="gps-activity-pill">
             <IconComp width="15" height="15" />
-            {activity.label} · {activity.indoorLabel}
+            {customTitle || `${activity.label} · ${activity.indoorLabel}`}
           </span>
         </div>
         <span style={{ width: 42 }} />
@@ -206,6 +269,39 @@ export default function CardioIndoor({
           <div className="progress" style={{ height: 6 }}>
             <div style={{ width: `${goalProgress.pct}%` }} />
           </div>
+        </div>
+      )}
+
+      {currentStage && stageMeta && (
+        <div className="rblock-live-card" style={{ '--block-color': stageMeta.color, marginTop: 6 }}>
+          <div className="rblock-live-top">
+            <div className="row" style={{ gap: 8 }}>
+              <span className="rblock-dot" />
+              <b>{stageMeta.label}</b>
+              {currentStage.repTotal > 1 && (
+                <span className="rblock-live-rep">{currentStage.repIndex}/{currentStage.repTotal}</span>
+              )}
+              <span className="muted tiny">· Etapa {stageIdx + 1}/{runStages.length}</span>
+            </div>
+            <button type="button" className="rblock-next-btn" onClick={advanceStage}>
+              Próximo →
+            </button>
+          </div>
+          <div className="rblock-live-meta">
+            <span>
+              {currentStage.measure === 'time'
+                ? `${formatClock(stageElapsed)} / ${currentStage.value} min`
+                : currentStage.measure === 'distance'
+                  ? `${stageDistKm.toFixed(2).replace('.', ',')} / ${String(currentStage.value).replace('.', ',')} km`
+                  : `Livre · ${formatClock(stageElapsed)}`}
+            </span>
+            {currentStage.targetPace && <b>Ritmo alvo: {currentStage.targetPace} /km</b>}
+          </div>
+          {currentStage.measure !== 'free' && (
+            <div className="rblock-live-bar">
+              <span style={{ width: `${stageProgressPct}%` }} />
+            </div>
+          )}
         </div>
       )}
 

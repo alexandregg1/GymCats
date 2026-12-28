@@ -13,6 +13,9 @@ import CardioGps from './screens/CardioGps.jsx';
 import CardioIndoor from './screens/CardioIndoor.jsx';
 import CardioSummary from './screens/CardioSummary.jsx';
 import CardioShare from './screens/CardioShare.jsx';
+import Steps from './screens/Steps.jsx';
+import StepsConfig from './screens/StepsConfig.jsx';
+import StepsShare from './screens/StepsShare.jsx';
 import MyWorkouts from './screens/MyWorkouts.jsx';
 import WorkoutEditor from './screens/WorkoutEditor.jsx';
 import Session from './screens/Session.jsx';
@@ -160,6 +163,9 @@ export default function App() {
       break;
     case 'cardio-summary': screen = <CardioSummary id={route.params.id} />; break;
     case 'cardio-share': screen = <CardioShare id={route.params.id} />; break;
+    case 'passos': screen = <Steps />; break;
+    case 'passos-config': screen = <StepsConfig />; break;
+    case 'passos-share': screen = <StepsShare />; break;
     case 'treinos': screen = <MyWorkouts onCreate={() => setSheet(true)} />; break;
     case 'editor': screen = <WorkoutEditor id={route.params.id} mode={route.params.mode} />; break;
     case 'sessao': screen = <Session />; break;
@@ -176,7 +182,9 @@ export default function App() {
     route.name === 'cardio-gps' ||
     route.name === 'cardio-indoor' ||
     route.name === 'cardio-summary' ||
-    route.name === 'cardio-share';
+    route.name === 'cardio-share' ||
+    route.name === 'passos-config' ||
+    route.name === 'passos-share';
 
   return (
     <>

@@ -233,13 +233,13 @@ export default function Home({ onPlus }) {
 
       {/* KPIs lado a lado: Passos + Água */}
       <div className="grid2" style={{ marginBottom: 12 }}>
-        <div className="card home-kpi" onClick={() => setStepsSheet(true)} role="button" tabIndex={0}>
+        <div className="card home-kpi" onClick={() => navigate('passos')} role="button" tabIndex={0}>
           <div className="row between" style={{ marginBottom: 10 }}>
             <div className="row" style={{ gap: 6 }}>
               <IFoot width="16" height="16" style={{ color: 'var(--primary)' }} />
               <span className="muted small" style={{ fontWeight: 600 }}>Passos</span>
             </div>
-            <IEdit width="14" height="14" className="muted" />
+            <IChevR width="15" height="15" className="muted" />
           </div>
           <div className="kpi-num">{fmtNum(steps)}</div>
           <div className="muted tiny" style={{ marginBottom: 10 }}>de {fmtNum(stepGoal)}</div>

@@ -51,6 +51,7 @@ export const defaultData = () => ({
     },
     google: { clientId: '', connected: false, lastSync: null, pushWorkouts: true },
     stepSensor: { enabled: true },
+    cardioPrefs: { lockscreenMode: false, keepScreenOn: false },
   },
   workouts: [],
   logs: [],
@@ -88,6 +89,7 @@ const hydrate = (d) => {
       notifications: { ...base.settings.notifications, ...(d.settings?.notifications || {}) },
       google: { ...base.settings.google, ...(d.settings?.google || {}) },
       stepSensor: { ...base.settings.stepSensor, ...(d.settings?.stepSensor || {}) },
+      cardioPrefs: { ...base.settings.cardioPrefs, ...(d.settings?.cardioPrefs || {}) },
     },
   };
 };

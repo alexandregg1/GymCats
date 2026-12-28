@@ -6,8 +6,17 @@ import {
   resolvePreparePreset,
 } from '../lib/cardio.js';
 import { goBack, navigate } from '../lib/router.js';
+import { uid } from '../lib/date.js';
 import {
-  IChevL, ICheck, IPlay,
+  RUN_BLOCK_TYPES,
+  RUN_BLOCK_MEASURES,
+  DEFAULT_RUN_BLOCKS,
+  runBlockTypeMeta,
+  expandRunBlocks,
+  saveCardioLaunchConfig,
+} from '../lib/cardioRuntime.js';
+import {
+  IChevL, ICheck, IPlay, IPlus, ITrash,
   IRun, IWalk, IBike, IStairs, IRope, IElliptical, IFlameStroke,
 } from '../components/Icons.jsx';
 import { Sheet, toast } from '../components/UI.jsx';
@@ -50,6 +59,50 @@ export default function CardioPrepare({ initialType }) {
   const [goalValue, setGoalValue] = useState(30);
   const [speed, setSpeed] = useState(activity.speedDefault);
   const [incline, setIncline] = useState(activity.inclineDefault);
+
+  // Blocos de corrida opcionais (somente Corrida)
+  const [blocksEnabled, setBlocksEnabled] = useState(false);
+  const [runBlocks, setRunBlocks] = useState(() => DEFAULT_RUN_BLOCKS());
+
+  // Configurações globais opcionais de cardio
+  const [customName, setCustomName] = useState('');
+  const lockscreenMode = !!data.settings?.cardioPrefs?.lockscreenMode;
+  const keepScreenOn = !!data.settings?.cardioPrefs?.keepScreenOn;
+
+  const setCardioPref = (key, val) => {
+    update((d) => {
+      d.settings.cardioPrefs = { ...(d.settings.cardioPrefs || {}), [key]: val };
+    });
+  };
+
+  const updateRunBlock = (id, patch) => {
+    setRunBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)));
+  };
+  const removeRunBlock = (id) => {
+    setRunBlocks((prev) => (prev.length > 1 ? prev.filter((b) => b.id !== id) : prev));
+  };
+  const addRunBlock = (type = 'sprint') => {
+    setRunBlocks((prev) => [
+      ...prev,
+      {
+        id: uid(),
+        type,
+        measure: 'time',
+        value: type === 'sprint' ? 2 : type === 'recovery' ? 1 : 5,
+        targetPace: type === 'sprint' ? '4:30' : '6:00',
+        reps: 1,
+      },
+    ]);
+  };
+
+  const expandedStages = useMemo(
+    () => (blocksEnabled && activity.id === 'run' ? expandRunBlocks(runBlocks) : []),
+    [blocksEnabled, activity.id, runBlocks]
+  );
+  const estBlockMin = useMemo(
+    () => expandedStages.reduce((sum, s) => sum + (s.measure === 'time' ? (+s.value || 0) : 0), 0),
+    [expandedStages]
+  );
 
   // Peso do usuário + modal de atualização rápida
   const currentWeight = latestWeightKg(data);
@@ -147,6 +200,12 @@ export default function CardioPrepare({ initialType }) {
 
   const handleStart = () => {
     const isOutdoor = activity.supportsOutdoor && env === 'outdoor';
+    saveCardioLaunchConfig({
+      customName: customName.trim(),
+      runBlocks: expandedStages,
+      lockscreenMode,
+      keepScreenOn,
+    });
     const params = {
       activity: activity.id,
       goal: goalType,
@@ -374,6 +433,189 @@ export default function CardioPrepare({ initialType }) {
           )}
         </section>
       )}
+
+      {/* Seção: Blocos de corrida (opcional, exclusivo para Corrida) */}
+      {activity.id === 'run' && (
+        <section className="prep-section">
+          <div className="prep-opt-head">
+            <div>
+              <h2 className="prep-section-title" style={{ marginBottom: 2 }}>Blocos de corrida</h2>
+              <p className="muted tiny">Opcional · Aquecimento, tiro, recuperação e desaquecimento</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={blocksEnabled}
+              className={`prep-switch ${blocksEnabled ? 'on' : ''}`}
+              onClick={() => setBlocksEnabled((v) => !v)}
+            >
+              <span />
+            </button>
+          </div>
+
+          {blocksEnabled && (
+            <div className="rblocks-wrap">
+              <div className="rblocks-summary">
+                <span>{expandedStages.length} {expandedStages.length === 1 ? 'etapa' : 'etapas'} no treino</span>
+                {estBlockMin > 0 && <b>~{estBlockMin} min</b>}
+              </div>
+
+              {runBlocks.map((b) => {
+                const tMeta = runBlockTypeMeta(b.type);
+                const mMeta = RUN_BLOCK_MEASURES.find((m) => m.id === b.measure) || RUN_BLOCK_MEASURES[0];
+                return (
+                  <div key={b.id} className="rblock-card" style={{ '--block-color': tMeta.color }}>
+                    <div className="rblock-top">
+                      <span className="rblock-dot" />
+                      <select
+                        className="rblock-select"
+                        value={b.type}
+                        onChange={(e) => updateRunBlock(b.id, { type: e.target.value })}
+                        aria-label="Tipo do bloco"
+                      >
+                        {RUN_BLOCK_TYPES.map((t) => (
+                          <option key={t.id} value={t.id}>{t.label}</option>
+                        ))}
+                      </select>
+
+                      <div className="rblock-measure-pills">
+                        {RUN_BLOCK_MEASURES.map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            className={b.measure === m.id ? 'active' : ''}
+                            onClick={() =>
+                              updateRunBlock(b.id, {
+                                measure: m.id,
+                                value: m.id === 'distance' ? 0.5 : m.id === 'time' ? 2 : 0,
+                              })
+                            }
+                          >
+                            {m.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {runBlocks.length > 1 && (
+                        <button
+                          type="button"
+                          className="rblock-del"
+                          onClick={() => removeRunBlock(b.id)}
+                          aria-label="Remover bloco"
+                        >
+                          <ITrash width="14" height="14" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="rblock-fields">
+                      {b.measure !== 'free' && (
+                        <label className="rblock-field">
+                          <span>Meta ({mMeta.unit})</span>
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            step={b.measure === 'distance' ? '0.1' : '1'}
+                            min={b.measure === 'distance' ? '0.1' : '1'}
+                            value={b.value}
+                            onChange={(e) => updateRunBlock(b.id, { value: parseFloat(e.target.value) || 0 })}
+                          />
+                        </label>
+                      )}
+
+                      <label className="rblock-field">
+                        <span>Ritmo alvo (/km)</span>
+                        <input
+                          type="text"
+                          placeholder="Ex.: 4:30"
+                          value={b.targetPace}
+                          onChange={(e) => updateRunBlock(b.id, { targetPace: e.target.value })}
+                        />
+                      </label>
+
+                      <div className="rblock-field">
+                        <span>Repetições</span>
+                        <div className="rblock-reps">
+                          <button
+                            type="button"
+                            onClick={() => updateRunBlock(b.id, { reps: Math.max(1, (b.reps || 1) - 1) })}
+                            aria-label="Diminuir repetições"
+                          >−</button>
+                          <b>{b.reps || 1}×</b>
+                          <button
+                            type="button"
+                            onClick={() => updateRunBlock(b.id, { reps: Math.min(30, (b.reps || 1) + 1) })}
+                            aria-label="Aumentar repetições"
+                          >+</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+              <button type="button" className="rblock-add-btn" onClick={() => addRunBlock('sprint')}>
+                <IPlus width="15" height="15" /> Adicionar bloco
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Seção: Configurações globais opcionais de cardio */}
+      <section className="prep-section">
+        <h2 className="prep-section-title">Opções da atividade</h2>
+
+        <div className="prep-global-card">
+          <label className="prep-name-field">
+            <span>Nome da atividade (opcional)</span>
+            <input
+              type="text"
+              placeholder={
+                activity.id === 'walk'
+                  ? 'Ex.: Caminhada diurna, Volta no parque'
+                  : activity.id === 'bike'
+                    ? 'Ex.: Pedal da manhã, Trilha'
+                    : 'Ex.: Corrida da noite, Treino de tiro'
+              }
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+            />
+          </label>
+
+          <div className="prep-toggle-row">
+            <div className="prep-toggle-copy">
+              <b>Gravar com tela apagada</b>
+              <span>Mantém a rotina ativa com o celular bloqueado e exibe controle ao vivo na tela bloqueada</span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={lockscreenMode}
+              className={`prep-switch ${lockscreenMode ? 'on' : ''}`}
+              onClick={() => setCardioPref('lockscreenMode', !lockscreenMode)}
+            >
+              <span />
+            </button>
+          </div>
+
+          <div className="prep-toggle-row">
+            <div className="prep-toggle-copy">
+              <b>Manter tela ligada</b>
+              <span>Evita que a tela apague durante toda a atividade</span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={keepScreenOn}
+              className={`prep-switch ${keepScreenOn ? 'on' : ''}`}
+              onClick={() => setCardioPref('keepScreenOn', !keepScreenOn)}
+            >
+              <span />
+            </button>
+          </div>
+        </div>
+      </section>
 
       {/* Card: Peso considerado */}
       <section className="prep-weight-card">

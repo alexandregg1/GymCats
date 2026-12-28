@@ -53,6 +53,7 @@ export const IPalette = (p) => <S {...p}><path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2
 export const IImage = (p) => <S {...p}><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="8.5" cy="9.5" r="1.5" /><path d="m21 15-5-5-6 6-2-2-5 5" /></S>;
 export const ISliders = (p) => <S {...p}><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="2.2" fill="var(--bg)" /><circle cx="15" cy="17" r="2.2" fill="var(--bg)" /></S>;
 export const IHand = (p) => <S {...p}><path d="M18 11V6a1.5 1.5 0 0 0-3 0v4M15 10V4.5a1.5 1.5 0 0 0-3 0V10M12 10V5.5a1.5 1.5 0 0 0-3 0V12l-1.6-1.6a1.5 1.5 0 0 0-2.1 2.1l3.6 4.7A5 5 0 0 0 12.8 19H14a4 4 0 0 0 4-4v-4Z" /></S>;
+export const IMapPin = (p) => <S {...p}><path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10Z" /><circle cx="12" cy="11" r="2.3" /></S>;
 
 /** Foguinho roxo da sequência */
 export const Flame = ({ active = true, ...p }) => (
