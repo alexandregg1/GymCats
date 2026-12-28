@@ -37,6 +37,7 @@ export const defaultData = () => ({
     weightKg: 70,
     weightGoal: null,
     weightGoalStart: null,
+    anatomyGender: 'male', // 'male' | 'female'
     galleryPermission: null, // 'full' | 'limited' | 'none' | null
     groqApiKey: '',
     notifications: {

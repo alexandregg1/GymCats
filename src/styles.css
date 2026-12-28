@@ -280,6 +280,29 @@ textarea.input { resize: vertical; min-height: 120px; font-family: ui-monospace,
 :root[data-theme='dark'] .body-map .base { filter: brightness(1.6); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .body-map .base { filter: brightness(1.6); } }
 .body-map-wrap { overflow: hidden; border-radius: 14px; background: var(--surface-2); }
+.body-maps-svg { gap: 8px; }
+.body-map-svg-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 10px;
+}
+.body-map-svg-inner {
+  width: 100%;
+  max-width: 118px;
+  margin: 0 auto;
+}
+.body-map-svg-inner .anatomy-svg-pair {
+  display: block;
+  width: 100%;
+}
+.body-map-caption {
+  margin-top: 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
 .legend { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-2); justify-content: center; margin-top: 8px; }
 .legend .scale { width: 90px; height: 8px; border-radius: 9px; background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 18%, transparent), var(--primary)); }
 .muscle-bars .mrow { display: grid; grid-template-columns: 90px 1fr 34px; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; }

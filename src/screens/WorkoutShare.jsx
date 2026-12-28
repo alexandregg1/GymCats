@@ -24,7 +24,7 @@ import {
 import { toast } from '../components/UI.jsx';
 
 export default function WorkoutShare({ id }) {
-  const { data } = useStore();
+  const { data, update } = useStore();
 
   const log = useMemo(() => {
     const list = data.logs || [];
@@ -41,7 +41,13 @@ export default function WorkoutShare({ id }) {
   const [fontId, setFontId] = useState('modern');
   const [bgType, setBgType] = useState('transparent'); // 'photo' | 'gymcats' | 'transparent'
   const [photoUrl, setPhotoUrl] = useState(null);
-  const [gender, setGender] = useState('male'); // 'male' | 'female'
+  const [gender, setGenderState] = useState(() => data?.settings?.anatomyGender || 'male'); // 'male' | 'female'
+  const setGender = (g) => {
+    setGenderState(g);
+    update?.((d) => {
+      d.settings.anatomyGender = g;
+    });
+  };
   const [fields, setFields] = useState({
     name: true,
     duration: true,
@@ -263,6 +269,7 @@ export default function WorkoutShare({ id }) {
               <div className="ws-anatomy-wrap">
                 <AnatomySilhouette
                   counts={muscleCounts}
+                  exercises={log.exercises}
                   gender={gender}
                   sides={['front', 'back']}
                   accent={colorObj.accent}
@@ -306,6 +313,7 @@ export default function WorkoutShare({ id }) {
               <div className="ws-body-split">
                 <AnatomySilhouette
                   counts={muscleCounts}
+                  exercises={log.exercises}
                   gender={gender}
                   sides={['front']}
                   accent={colorObj.accent}
@@ -459,7 +467,7 @@ export default function WorkoutShare({ id }) {
                     <div className={`cshare-thumb wthumb-${m.id}`}>
                       {m.id === 'body' && (
                         <div className="wth-body-row">
-                          <AnatomySilhouette counts={muscleCounts} gender={gender} sides={['front']} accent="#a98eff" height={44} />
+                          <AnatomySilhouette counts={muscleCounts} exercises={log.exercises} gender={gender} sides={['front']} accent="#a98eff" height={44} />
                           <div className="wth-lines">
                             <span /><span /><span />
                           </div>
@@ -467,7 +475,7 @@ export default function WorkoutShare({ id }) {
                       )}
                       {m.id === 'front_back' && (
                         <div className="wth-center">
-                          <AnatomySilhouette counts={muscleCounts} gender={gender} sides={['front', 'back']} accent="#a98eff" height={44} />
+                          <AnatomySilhouette counts={muscleCounts} exercises={log.exercises} gender={gender} sides={['front', 'back']} accent="#a98eff" height={44} />
                           <div className="wth-bottom-bars"><span /><span /><span /></div>
                         </div>
                       )}

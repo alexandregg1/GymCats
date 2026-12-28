@@ -116,8 +116,8 @@ export async function renderWorkoutShareCanvas({
   const [logoImg, userPhoto, frontBodyImg, backBodyImg] = await Promise.all([
     loadImg('./assets/logo-gymcat.png'),
     bgType === 'photo' && photoUrl ? loadImg(photoUrl) : Promise.resolve(null),
-    svgToImg(buildAnatomySvgString({ counts: muscleCounts, gender, side: 'front', accent })),
-    svgToImg(buildAnatomySvgString({ counts: muscleCounts, gender, side: 'back', accent })),
+    svgToImg(buildAnatomySvgString({ counts: muscleCounts, exercises: log?.exercises, gender, side: 'front', accent })),
+    svgToImg(buildAnatomySvgString({ counts: muscleCounts, exercises: log?.exercises, gender, side: 'back', accent })),
   ]);
 
   const drawBodySide = (side, x, y, w, h) => {
@@ -208,10 +208,10 @@ export async function renderWorkoutShareCanvas({
       y += 40;
     }
 
-    // Corpos Frente e Costas lado a lado
+    // Corpos Frente e Costas lado a lado (proporção ~0.547 dos modelos vetoriais)
     const bodyH = 480;
-    const bodyW = 240;
-    const gap = 80;
+    const bodyW = 262;
+    const gap = 56;
     const startX = W / 2 - bodyW - gap / 2;
     drawBodySide('front', startX, y, bodyW, bodyH);
     drawBodySide('back', startX + bodyW + gap, y, bodyW, bodyH);
@@ -268,8 +268,8 @@ export async function renderWorkoutShareCanvas({
     ctx.fillStyle = 'rgba(14, 12, 20, 0.72)';
     ctx.fill();
 
-    // Corpo à esquerda + métricas à direita
-    drawBodySide('front', cardX + 70, cardY + 70, 260, 520);
+    // Corpo à esquerda + métricas à direita (proporção ~0.547)
+    drawBodySide('front', cardX + 60, cardY + 70, 284, 520);
 
     let ry = cardY + 130;
     const rx = cardX + 410;

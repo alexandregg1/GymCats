@@ -29,10 +29,16 @@ const PERIODS = [
 ];
 
 function Progress() {
-  const { data } = useStore();
+  const { data, update } = useStore();
   const [period, setPeriod] = useState(30);
   const [metric, setMetric] = useState('max');
   const logs = useMemo(() => sortByDate(logsInRange(data.logs, period)), [data.logs, period]);
+  const anatomyGender = data.settings?.anatomyGender || 'male';
+  const setAnatomyGender = (g) => {
+    update((d) => {
+      d.settings.anatomyGender = g;
+    });
+  };
 
   // Lista de exercícios com histórico (mais frequentes primeiro)
   const exercises = useMemo(() => {
@@ -61,6 +67,7 @@ function Progress() {
     for (const l of logs) for (const e of l.exercises) c[e.muscle || 'other'] = (c[e.muscle || 'other'] || 0) + e.sets.length;
     return c;
   }, [logs]);
+  const periodExercises = useMemo(() => logs.flatMap((l) => l.exercises || []), [logs]);
   const ranked = Object.entries(muscleCounts).sort((a, b) => b[1] - a[1]);
   const maxCount = ranked[0]?.[1] || 1;
 
@@ -119,10 +126,30 @@ function Progress() {
 
       <div className="card">
         <div className="card-head">
-          <div className="card-title">Mapa muscular</div>
-          <span className="muted tiny">séries por músculo</span>
+          <div>
+            <div className="card-title">Mapa muscular</div>
+            <div className="muted tiny">séries por músculo</div>
+          </div>
+          <div className="segmented" style={{ margin: 0, padding: 3 }} role="radiogroup" aria-label="Modelo do mapa muscular">
+            <button
+              type="button"
+              className={anatomyGender === 'male' ? 'active' : ''}
+              style={{ padding: '4px 10px', fontSize: 12 }}
+              onClick={() => setAnatomyGender('male')}
+            >
+              Masculino
+            </button>
+            <button
+              type="button"
+              className={anatomyGender === 'female' ? 'active' : ''}
+              style={{ padding: '4px 10px', fontSize: 12 }}
+              onClick={() => setAnatomyGender('female')}
+            >
+              Feminino
+            </button>
+          </div>
         </div>
-        <MuscleMap counts={muscleCounts} />
+        <MuscleMap counts={muscleCounts} exercises={periodExercises} gender={anatomyGender} />
         {ranked.length > 0 && (
           <div className="muscle-bars" style={{ marginTop: 12 }}>
             {ranked.slice(0, 6).map(([k, v]) => (
