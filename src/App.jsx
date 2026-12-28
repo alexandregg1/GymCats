@@ -8,6 +8,11 @@ import Home from './screens/Home.jsx';
 import Evolution from './screens/Evolution.jsx';
 import Nutrition from './screens/Nutrition.jsx';
 import Cardio from './screens/Cardio.jsx';
+import CardioPrepare from './screens/CardioPrepare.jsx';
+import CardioGps from './screens/CardioGps.jsx';
+import CardioIndoor from './screens/CardioIndoor.jsx';
+import CardioSummary from './screens/CardioSummary.jsx';
+import CardioShare from './screens/CardioShare.jsx';
 import MyWorkouts from './screens/MyWorkouts.jsx';
 import WorkoutEditor from './screens/WorkoutEditor.jsx';
 import Session from './screens/Session.jsx';
@@ -130,6 +135,31 @@ export default function App() {
     case 'evolucao': screen = <Evolution />; break;
     case 'nutricao': screen = <Nutrition />; break;
     case 'cardio': screen = <Cardio />; break;
+    case 'cardio-prepare': screen = <CardioPrepare initialType={route.params.type} />; break;
+    case 'cardio-gps':
+      screen = (
+        <CardioGps
+          activityId={route.params.activity}
+          goal={route.params.goal}
+          goalVal={route.params.goalVal}
+          weight={route.params.weight}
+        />
+      );
+      break;
+    case 'cardio-indoor':
+      screen = (
+        <CardioIndoor
+          activityId={route.params.activity}
+          goal={route.params.goal}
+          goalVal={route.params.goalVal}
+          speed={route.params.speed}
+          incline={route.params.incline}
+          weight={route.params.weight}
+        />
+      );
+      break;
+    case 'cardio-summary': screen = <CardioSummary id={route.params.id} />; break;
+    case 'cardio-share': screen = <CardioShare id={route.params.id} />; break;
     case 'treinos': screen = <MyWorkouts onCreate={() => setSheet(true)} />; break;
     case 'editor': screen = <WorkoutEditor id={route.params.id} mode={route.params.mode} />; break;
     case 'sessao': screen = <Session />; break;
@@ -138,7 +168,15 @@ export default function App() {
     default: screen = <Home onPlus={() => setSheet(true)} />;
   }
 
-  const hideNav = route.name === 'sessao' || route.name === 'editor' || route.name === 'compartilhar';
+  const hideNav =
+    route.name === 'sessao' ||
+    route.name === 'editor' ||
+    route.name === 'compartilhar' ||
+    route.name === 'cardio-prepare' ||
+    route.name === 'cardio-gps' ||
+    route.name === 'cardio-indoor' ||
+    route.name === 'cardio-summary' ||
+    route.name === 'cardio-share';
 
   return (
     <>

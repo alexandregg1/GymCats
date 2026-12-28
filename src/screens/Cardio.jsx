@@ -120,7 +120,12 @@ export default function Cardio() {
       <h2 className="section-label">O que vai ser hoje?</h2>
       <div className="cardio-grid">
         {MAIN_CARDS.map((c) => (
-          <button key={c.id} type="button" className="cardio-tile" onClick={() => setActiveTypeId(c.id)}>
+          <button
+            key={c.id}
+            type="button"
+            className="cardio-tile"
+            onClick={() => navigate('cardio-prepare', { type: c.id })}
+          >
             <span className="cardio-tile-ico"><CardioIcon name={c.icon} size={22} /></span>
             <b>{c.title}</b>
             <span className="muted tiny">{c.sub}</span>
@@ -150,7 +155,12 @@ export default function Cardio() {
           {logs.slice(0, 15).map((l) => {
             const iconKey = l.icon || cardioById(l.typeId)?.icon || 'run';
             return (
-              <div className="list-item" key={l.id}>
+              <div
+                className="list-item"
+                key={l.id}
+                style={{ cursor: 'pointer' }}
+                onClick={() => navigate('cardio-summary', { id: l.id })}
+              >
                 <span className="cardio-badge"><CardioIcon name={iconKey} size={16} /></span>
                 <div className="grow">
                   <div className="small ellipsis" style={{ fontWeight: 600 }}>{l.name}</div>
@@ -161,7 +171,13 @@ export default function Cardio() {
                     {l.steps > 0 && ` · +${fmtNum(l.steps)} passos`}
                   </div>
                 </div>
-                <button className="icon-btn plain" onClick={() => removeLog(l)} aria-label="Excluir"><ITrash /></button>
+                <button
+                  className="icon-btn plain"
+                  onClick={(e) => { e.stopPropagation(); removeLog(l); }}
+                  aria-label="Excluir"
+                >
+                  <ITrash />
+                </button>
               </div>
             );
           })}
@@ -176,7 +192,7 @@ export default function Cardio() {
               key={c.id}
               className="list-item"
               style={{ cursor: 'pointer' }}
-              onClick={() => { setShowOtherPicker(false); setActiveTypeId(c.id); }}
+              onClick={() => { setShowOtherPicker(false); navigate('cardio-prepare', { type: c.id }); }}
             >
               <span className="cardio-badge"><CardioIcon name={c.icon} size={17} /></span>
               <div className="grow">

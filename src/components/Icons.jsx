@@ -45,6 +45,14 @@ export const IFlameStroke = (p) => <S {...p}><path d="M12 3c.8 3-1 4.8-2.6 6.6A6
 export const ICoffee = (p) => <S {...p}><path d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Z" /><path d="M16 9h2a2.5 2.5 0 0 1 0 5h-2M8 4v2M12 4v2" /></S>;
 export const IUtensils = (p) => <S {...p}><path d="M6 4v7a2 2 0 0 0 4 0V4M8 4v16M16 4v16M16 4c2.5 1 3 3.5 3 6h-3" /></S>;
 export const IMoon = (p) => <S {...p}><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z" /></S>;
+export const IInstagram = (p) => <S {...p}><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r=".8" fill="currentColor" stroke="none" /></S>;
+export const IEye = (p) => <S {...p}><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></S>;
+export const IEyeOff = (p) => <S {...p}><path d="M3 3l18 18" /><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" /><path d="M9.9 5.1A10.7 10.7 0 0 1 12 5c6.2 0 10 7 10 7a18 18 0 0 1-3.4 4.4M6.6 6.6C3.9 8.4 2 12 2 12s3.8 7 10 7a10.4 10.4 0 0 0 3.7-.7" /></S>;
+export const IGrid = (p) => <S {...p}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></S>;
+export const IPalette = (p) => <S {...p}><path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1-2-2c0-1.1.9-2 2-2h4a5 5 0 0 0 5-5c0-2.2-1.8-4-9-4Z" /><circle cx="7.5" cy="11.5" r="1" fill="currentColor" /><circle cx="10" cy="7.5" r="1" fill="currentColor" /><circle cx="14.5" cy="7.5" r="1" fill="currentColor" /></S>;
+export const IImage = (p) => <S {...p}><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="8.5" cy="9.5" r="1.5" /><path d="m21 15-5-5-6 6-2-2-5 5" /></S>;
+export const ISliders = (p) => <S {...p}><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="2.2" fill="var(--bg)" /><circle cx="15" cy="17" r="2.2" fill="var(--bg)" /></S>;
+export const IHand = (p) => <S {...p}><path d="M18 11V6a1.5 1.5 0 0 0-3 0v4M15 10V4.5a1.5 1.5 0 0 0-3 0V10M12 10V5.5a1.5 1.5 0 0 0-3 0V12l-1.6-1.6a1.5 1.5 0 0 0-2.1 2.1l3.6 4.7A5 5 0 0 0 12.8 19H14a4 4 0 0 0 4-4v-4Z" /></S>;
 
 /** Foguinho roxo da sequência */
 export const Flame = ({ active = true, ...p }) => (
