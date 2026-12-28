@@ -2,6 +2,7 @@
 // - Masculino: baseado em MapaMuscular (CorpoMuscular / DADOS)
 // - Feminino: baseado em ModeloMuscular-v3 (ModeloMuscular / CONTORNO, CORPO_NEUTRO, MUSCULOS, LUZ)
 import { MALE_ANATOMY, FEMALE_ANATOMY } from '../data/anatomyModels.js';
+import { resolveExerciseMuscle } from '../lib/muscles.js';
 
 // ViewBoxes centralizadas e com a mesma proporção (~0.547) entre frente/costas e masculino/feminino
 const MALE_VIEWBOX = {
@@ -78,6 +79,7 @@ function mapMuscleKeyToGroups(key, gender) {
     case 'lats':
     case 'dorsais':
       return isFemale ? ['dorsais', 'escapulares'] : ['dorsais'];
+    case 'traps':
     case 'trapezio':
       return ['trapezio'];
     case 'escapulares':
@@ -127,7 +129,10 @@ export function resolveAnatomyIntensities({ counts = {}, exercises = null, gende
 
       if (/\b(pescoco|neck)\b/.test(n)) {
         add('pescoco', setsCount);
-      } else if (/\b(encolhimento|trapezio|shrug|remada alta|upright row)\b/.test(n)) {
+      } else if (
+        resolveExerciseMuscle(ex) === 'traps' ||
+        /\b(encolhimento|trapezio|shrug|remada alta|upright row|cavalinho|t[\s-]?bar|peito apoiado|chest supported|seal row)\b/.test(n)
+      ) {
         add('trapezio', setsCount);
       } else if (/\b(obliquo|twist|prancha lateral|side plank|woodchop|lenhador)\b/.test(n)) {
         add('obliquos', setsCount);

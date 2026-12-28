@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
-import { MUSCLES, MUSCLE_KEYS, EXERCISE_LIBRARY, guessMuscle } from '../lib/muscles.js';
+import { MUSCLES, MUSCLE_KEYS, EXERCISE_LIBRARY, guessMuscle, resolveExerciseMuscle } from '../lib/muscles.js';
+import AnatomySilhouette from './AnatomySilhouette.jsx';
 import {
   getLocalExercisesByMuscle,
   searchLocalExercises,
@@ -20,18 +21,18 @@ const StarIcon = ({ filled }) => (
   </svg>
 );
 
-function ExerciseThumb({ ex }) {
+function ExerciseThumb({ ex, gender = 'male' }) {
   const [broken, setBroken] = useState(false);
   const src = !broken ? (ex.gifUrl || getKnownGifUrl(ex.name)) : '';
   if (src) {
     return <img className="ex-thumb" src={src} alt="" loading="lazy" onError={() => setBroken(true)} />;
   }
-  const m = MUSCLES[ex.muscle];
-  if (m?.img) {
+  const mKey = resolveExerciseMuscle(ex);
+  const m = MUSCLES[mKey];
+  if (m?.side) {
     return (
-      <div className="ex-thumb anatomy-thumb">
-        <img src={`./assets/anatomy/${m.side}_model.png`} alt="" className="base" />
-        <img src={`./assets/anatomy/${m.img}`} alt="" className="hi" />
+      <div className="ex-thumb anatomy-thumb" style={{ display: 'grid', placeItems: 'center' }}>
+        <AnatomySilhouette counts={{ [mKey]: 1 }} gender={gender} sides={[m.side]} accent="#9b7bff" height={40} />
       </div>
     );
   }
@@ -73,6 +74,7 @@ export default function ExercisePicker({ onClose, onSelect }) {
 
   const favorites = useMemo(() => new Set(data.favoriteExercises || []), [data.favoriteExercises]);
   const customExercises = useMemo(() => data.customExercises || [], [data.customExercises]);
+  const anatomyGender = data.settings?.anatomyGender || 'male';
 
   // Exercícios mais utilizados pelo usuário (a partir do histórico de treinos + fichas salvas)
   const mostUsed = useMemo(() => {
@@ -328,11 +330,14 @@ export default function ExercisePicker({ onClose, onSelect }) {
             return (
               <button type="button" key={k} className="ex-muscle-card" onClick={() => setGroup(k)}>
                 <div className="ex-muscle-preview">
-                  {m.img ? (
-                    <>
-                      <img src={`./assets/anatomy/${m.side}_model.png`} alt="" className="base" />
-                      <img src={`./assets/anatomy/${m.img}`} alt="" className="hi" />
-                    </>
+                  {m.side ? (
+                    <AnatomySilhouette
+                      counts={{ [k]: 1 }}
+                      gender={anatomyGender}
+                      sides={[m.side]}
+                      accent="#9b7bff"
+                      height={54}
+                    />
                   ) : (
                     <img src="./assets/avatars/cat-dumbbell.png" alt="" className="pixel" style={{ width: 52, height: 52, objectFit: 'contain' }} />
                   )}
@@ -349,7 +354,7 @@ export default function ExercisePicker({ onClose, onSelect }) {
             const isFav = favorites.has(ex.name);
             return (
               <div className="list-item" key={ex.id || ex.name} style={{ cursor: 'pointer' }} onClick={() => pick(ex)}>
-                <ExerciseThumb ex={ex} />
+                <ExerciseThumb ex={ex} gender={anatomyGender} />
                 <div className="grow">
                   <div className="small ellipsis" style={{ fontWeight: 600 }}>{ex.name}</div>
                   <div className="muted tiny">

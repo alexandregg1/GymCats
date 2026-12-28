@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useStore, logsInRange, sortByDate, latestWeightKg } from '../lib/store.jsx';
 import { fmtShort, todayKey, WEEKDAYS_SHORT, uid, fromKey } from '../lib/date.js';
-import { MUSCLES } from '../lib/muscles.js';
+import { MUSCLES, resolveExerciseMuscle } from '../lib/muscles.js';
 import { LineChart, BarChart } from '../components/Charts.jsx';
 import MuscleMap from '../components/MuscleMap.jsx';
 import { Progress as ProgressBar, Sheet, toast, fmtNum } from '../components/UI.jsx';
@@ -64,7 +64,12 @@ function Progress() {
 
   const muscleCounts = useMemo(() => {
     const c = {};
-    for (const l of logs) for (const e of l.exercises) c[e.muscle || 'other'] = (c[e.muscle || 'other'] || 0) + e.sets.length;
+    for (const l of logs) {
+      for (const e of l.exercises) {
+        const m = resolveExerciseMuscle(e);
+        c[m] = (c[m] || 0) + e.sets.length;
+      }
+    }
     return c;
   }, [logs]);
   const periodExercises = useMemo(() => logs.flatMap((l) => l.exercises || []), [logs]);
@@ -188,8 +193,10 @@ export const MEASURE_FIELDS = [
   { k: 'bodyFat', l: '% Gordura', u: '%', group: 'Composição' },
   { k: 'muscle', l: 'Massa magra', u: 'kg', group: 'Composição' },
   { k: 'neck', l: 'Pescoço', u: 'cm', group: 'Circunferências' },
+  { k: 'traps', l: 'Trapézio', u: 'cm', group: 'Circunferências' },
   { k: 'shoulders', l: 'Ombros', u: 'cm', group: 'Circunferências' },
   { k: 'chest', l: 'Peitoral', u: 'cm', group: 'Circunferências' },
+  { k: 'back', l: 'Dorsais / Costas', u: 'cm', group: 'Circunferências' },
   { k: 'waist', l: 'Cintura', u: 'cm', group: 'Circunferências' },
   { k: 'abdomen', l: 'Abdômen', u: 'cm', group: 'Circunferências' },
   { k: 'hip', l: 'Quadril', u: 'cm', group: 'Circunferências' },

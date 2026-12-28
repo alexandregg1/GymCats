@@ -1,15 +1,16 @@
-// Grupos musculares — cada um corresponde a uma imagem de sobreposição em /assets/anatomy
+// Grupos musculares — Trapézio (parte superior das costas) separado de Dorsais
 export const MUSCLES = {
   chest: { label: 'Peito', side: 'front', img: 'front-chest.png' },
+  lats: { label: 'Dorsais', side: 'back', img: 'back-lats.png' },
+  traps: { label: 'Trapézio', side: 'back', img: 'back-lats.png' },
   shoulders: { label: 'Ombros', side: 'front', img: 'front-shoulders.png' },
   biceps: { label: 'Bíceps', side: 'front', img: 'front-biceps.png' },
+  triceps: { label: 'Tríceps', side: 'back', img: 'back-triceps.png' },
   forearm: { label: 'Antebraço', side: 'front', img: 'front-forearm.png' },
   abs: { label: 'Abdômen', side: 'front', img: 'front-abs.png' },
   quads: { label: 'Quadríceps', side: 'front', img: 'front-quads.png' },
-  lats: { label: 'Costas', side: 'back', img: 'back-lats.png' },
-  triceps: { label: 'Tríceps', side: 'back', img: 'back-triceps.png' },
-  glutes: { label: 'Glúteos', side: 'back', img: 'back-glutes.png' },
   hams: { label: 'Posterior', side: 'back', img: 'back-hams.png' },
+  glutes: { label: 'Glúteos', side: 'back', img: 'back-glutes.png' },
   calves: { label: 'Panturrilha', side: 'back', img: 'back-calves.png' },
   other: { label: 'Outro / Cardio', side: null, img: null },
 };
@@ -26,26 +27,45 @@ const KEYWORDS = [
   ['forearm', ['antebraco', 'antebraço', 'punho', 'wrist', 'forearm', 'farmer']],
   ['biceps', ['biceps', 'bíceps', 'rosca', 'curl', 'scott', 'martelo']],
   ['chest', ['supino', 'peito', 'crucifixo', 'peck', 'voador', 'crossover', 'flexao', 'flexão', 'bench', 'chest', 'fly', 'push up', 'pushup']],
-  ['shoulders', ['ombro', 'desenvolvimento', 'elevacao lateral', 'elevação lateral', 'elevacao frontal', 'elevação frontal', 'arnold', 'shoulder', 'militar', 'lateral raise', 'face pull', 'encolhimento', 'trapezio', 'trapézio']],
-  ['lats', ['costas', 'puxada', 'remada', 'pulldown', 'barra fixa', 'pull up', 'pullup', 'row', 'serrote', 'pulldown', 'lombar', 'terra', 'deadlift', 'dorsal', 'graviton']],
+  ['traps', ['trapezio', 'trapézio', 'encolhimento', 'shrug', 'remada alta', 'upright row', 'cavalinho', 't-bar', 't bar', 'peito apoiado', 'chest supported', 'seal row', 'scapula', 'escapular', 'y-raise', 'high pull']],
+  ['shoulders', ['ombro', 'desenvolvimento', 'elevacao lateral', 'elevação lateral', 'elevacao frontal', 'elevação frontal', 'arnold', 'shoulder', 'militar', 'lateral raise', 'face pull']],
+  ['lats', ['dorsal', 'dorsais', 'costas', 'puxada', 'remada', 'pulldown', 'barra fixa', 'pull up', 'pullup', 'row', 'serrote', 'lombar', 'terra', 'deadlift', 'graviton']],
   ['abs', ['abdominal', 'abdomen', 'abdômen', 'prancha', 'crunch', 'plank', 'obliquo', 'oblíquo', 'infra', 'russian twist']],
   ['other', ['esteira', 'bike', 'bicicleta', 'eliptico', 'elíptico', 'corrida', 'cardio', 'escada', 'pular corda', 'hiit']],
 ];
 
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
+const TRAP_ROW_RE = /\b(remada|row)\b.*\b(aberta|wide|peito apoiado|apoiada|inclinad[ao]|incline|cavalinho|t[\s-]?bar|alta|elevated|seal)\b|\b(aberta|wide|peito apoiado|apoiada|inclinad[ao]|incline|cavalinho|t[\s-]?bar|alta|elevated|seal)\b.*\b(remada|row)\b/;
+
 export function guessMuscle(name = '') {
   const n = norm(name);
+  if (/\b(posterior delt|rear delt|posterior de ombro|deltoide posterior)\b/.test(n)) return 'shoulders';
+  if (TRAP_ROW_RE.test(n)) return 'traps';
   for (const [muscle, words] of KEYWORDS) {
     if (words.some((w) => n.includes(norm(w)))) return muscle;
   }
   return 'other';
 }
 
+/**
+ * Reclassifica automaticamente exercícios antigos de trapézio que estavam salvos
+ * em 'shoulders' ou 'lats' antes da separação entre Trapézio e Dorsais.
+ */
+export function resolveExerciseMuscle(ex) {
+  const saved = ex?.muscle || 'other';
+  if (saved === 'traps') return 'traps';
+  if ((saved === 'shoulders' || saved === 'lats') && ex?.name && guessMuscle(ex.name) === 'traps') {
+    return 'traps';
+  }
+  return saved;
+}
+
 // Biblioteca rápida de exercícios para autocompletar
 export const EXERCISE_LIBRARY = [
   'Supino reto', 'Supino inclinado', 'Supino declinado', 'Crucifixo', 'Peck deck', 'Crossover', 'Flexão de braço',
-  'Desenvolvimento', 'Elevação lateral', 'Elevação frontal', 'Face pull', 'Encolhimento',
+  'Desenvolvimento', 'Elevação lateral', 'Elevação frontal', 'Face pull',
+  'Encolhimento com halteres', 'Encolhimento com barra', 'Remada alta', 'Remada cavalinho (T-Bar)', 'Remada peito apoiado', 'Remada baixa pegada aberta',
   'Rosca direta', 'Rosca alternada', 'Rosca martelo', 'Rosca Scott', 'Rosca punho',
   'Tríceps pulley', 'Tríceps corda', 'Tríceps testa', 'Tríceps francês', 'Mergulho',
   'Puxada frontal', 'Remada curvada', 'Remada baixa', 'Remada unilateral (serrote)', 'Barra fixa', 'Levantamento terra',

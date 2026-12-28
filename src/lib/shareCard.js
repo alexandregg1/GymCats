@@ -1,5 +1,5 @@
 // Gera imagem JPEG (1080x1350) do resumo de treino para compartilhamento rápido
-import { MUSCLES } from './muscles.js';
+import { MUSCLES, resolveExerciseMuscle } from './muscles.js';
 import { fmtDuration, fmtLong } from './date.js';
 import { avatarUrl } from './store.jsx';
 
@@ -64,7 +64,7 @@ export function workoutStats(log) {
   let sets = 0;
   let volume = 0;
   for (const e of log.exercises) {
-    const m = e.muscle || 'other';
+    const m = resolveExerciseMuscle(e);
     muscleCounts[m] = (muscleCounts[m] || 0) + e.sets.length;
     sets += e.sets.length;
     for (const s of e.sets) volume += (+s.weight || 0) * (+s.reps || 0);
@@ -81,7 +81,7 @@ export function buildShareText(log, streak) {
   const lines = [
     `🐾 GymCats · ${log.name}`,
     `⏱ Duração: ${formatDurationReadable(log.duration)} (${fmtDuration(log.duration)})`,
-    muscles.length ? `🎯 Músculos: ${muscles.map((m) => MUSCLES[m].label).join(', ')}` : null,
+    muscles.length ? `🎯 Músculos: ${muscles.map((m) => MUSCLES[m]?.label || m).join(', ')}` : null,
     `💪 ${sets} séries${volume ? ` · ${Math.round(volume).toLocaleString('pt-BR')} kg` : ''}${streak ? ` · 🔥 ${streak}d` : ''}`,
     '',
     'Exercícios:',

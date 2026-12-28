@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStore, sortByDate } from '../lib/store.jsx';
 import { WEEKDAYS_SHORT, fmtShort, fmtDuration, uid } from '../lib/date.js';
-import { MUSCLES } from '../lib/muscles.js';
+import { MUSCLES, resolveExerciseMuscle } from '../lib/muscles.js';
 import { navigate } from '../lib/router.js';
 import { startSession } from '../lib/session.js';
 import { IPlay, IEdit, ICopy, ITrash, IPlus, IChevL, IShare } from '../components/Icons.jsx';
@@ -42,7 +42,7 @@ export default function MyWorkouts({ onCreate }) {
           </div>
         ) : (
           data.workouts.map((w) => {
-            const muscles = [...new Set(w.exercises.map((e) => e.muscle))].filter((m) => m !== 'other');
+            const muscles = [...new Set(w.exercises.map((e) => resolveExerciseMuscle(e)))].filter((m) => m !== 'other');
             return (
               <div className="card" key={w.id}>
                 <div className="row between" style={{ alignItems: 'flex-start' }}>
@@ -57,7 +57,7 @@ export default function MyWorkouts({ onCreate }) {
                 <div className="chips" style={{ margin: '10px 0' }}>
                   {w.days.length ? [...w.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => <span key={d} className="tag">{WEEKDAYS_SHORT[d]}</span>) : <span className="muted tiny">Sem dia definido</span>}
                 </div>
-                {muscles.length > 0 && <p className="muted tiny" style={{ marginBottom: 8 }}>{muscles.map((m) => MUSCLES[m].label).join(' · ')}</p>}
+                {muscles.length > 0 && <p className="muted tiny" style={{ marginBottom: 8 }}>{muscles.map((m) => MUSCLES[m]?.label || m).join(' · ')}</p>}
                 <div className="row" style={{ gap: 6 }}>
                   <button className="btn outline sm" onClick={() => navigate('editor', { id: w.id })}><IEdit width="14" height="14" /> Editar</button>
                   <button className="btn outline sm" onClick={() => duplicate(w)}><ICopy width="14" height="14" /> Duplicar</button>
