@@ -4788,3 +4788,71 @@ textarea.input { resize: vertical; min-height: 120px; font-family: ui-monospace,
   background: transparent;
   cursor: pointer;
 }
+
+
+/* ============================================================
+   REDIMENSIONAMENTO E AUTO-OCULTAR BARRA AO ARRASTAR (SHARE)
+   ============================================================ */
+.cshare-stage-tools {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 6;
+  max-width: calc(100% - 24px);
+}
+.cshare-stage-tools .cshare-drag-hint {
+  position: static;
+  transform: none;
+  margin: 0;
+}
+.cshare-zoom-pill {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(16, 13, 24, .78);
+  border: 1px solid rgba(255, 255, 255, .14);
+  backdrop-filter: blur(8px);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+.cshare-zoom-pill button {
+  height: 26px;
+  min-width: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #f5f3ff;
+  font-size: 15px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.cshare-zoom-pill button:active {
+  background: rgba(169, 142, 255, .28);
+}
+.cshare-zoom-pill .cshare-zoom-val {
+  min-width: 44px;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, .86);
+}
+.cshare-sticker {
+  transform-origin: center center;
+  touch-action: none;
+}
+.cshare-dock {
+  transition: transform .22s cubic-bezier(.22, .61, .36, 1), opacity .18s ease;
+  will-change: transform, opacity;
+}
+.cshare-dock.is-dragging {
+  transform: translateY(110%);
+  opacity: 0;
+  pointer-events: none;
+}

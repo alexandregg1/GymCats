@@ -15,6 +15,7 @@ import {
   shareCanvasSystem,
   shareCanvasToInstagram,
 } from '../lib/shareExport.js';
+import { useShareTransform } from '../lib/shareTransform.js';
 import { goBack, navigate } from '../lib/router.js';
 import {
   IChevL, IEye, IEyeOff, IGrid, IPalette, IImage, ISliders, IHand,
@@ -94,11 +95,19 @@ export default function CardioShare({ id }) {
     brand: true,
   });
   const [hideControls, setHideControls] = useState(false);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [busy, setBusy] = useState(false);
 
   const fileInputRef = useRef(null);
-  const dragRef = useRef(null);
+  const {
+    offset,
+    scale,
+    dragging,
+    zoomIn,
+    zoomOut,
+    resetZoom,
+    transformCss,
+    bind: bindTransform,
+  } = useShareTransform();
 
   if (!log) {
     return (
@@ -130,29 +139,6 @@ export default function CardioShare({ id }) {
   if (fields.kcal) metrics.push({ val: kcalStr, lbl: 'kcal' });
   if (fields.distance && (log.distanceKm || 0) > 0) metrics.push({ val: distStr, lbl: 'distância' });
   if (fields.pace && paceStr !== '--:--') metrics.push({ val: paceStr, lbl: 'ritmo /km' });
-
-  // Arrastar para posicionar o sticker no preview
-  const onPointerDown = (e) => {
-    dragRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      baseX: offset.x,
-      baseY: offset.y,
-    };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-  };
-  const onPointerMove = (e) => {
-    if (!dragRef.current) return;
-    const dx = e.clientX - dragRef.current.startX;
-    const dy = e.clientY - dragRef.current.startY;
-    setOffset({
-      x: Math.max(-110, Math.min(110, dragRef.current.baseX + dx)),
-      y: Math.max(-140, Math.min(140, dragRef.current.baseY + dy)),
-    });
-  };
-  const onPointerUp = () => {
-    dragRef.current = null;
-  };
 
   const handlePickPhoto = (e) => {
     const file = e.target.files?.[0];
@@ -191,6 +177,7 @@ export default function CardioShare({ id }) {
     photoUrl,
     fields,
     offset,
+    scale,
   });
 
   const handleShareSystem = async () => {
@@ -284,25 +271,31 @@ export default function CardioShare({ id }) {
 
       {/* Palco de preview arrastável */}
       <div className="cshare-stage">
-        {!hideControls && (
-          <div className="cshare-drag-hint">
-            <IHand width="15" height="15" />
-            <span>Arraste para posicionar</span>
+        {!hideControls && !dragging && (
+          <div className="cshare-stage-tools">
+            <div className="cshare-drag-hint">
+              <IHand width="15" height="15" />
+              <span>Arraste ou use pinça</span>
+            </div>
+            <div className="cshare-zoom-pill">
+              <button type="button" onClick={zoomOut} aria-label="Diminuir tamanho">−</button>
+              <button type="button" className="cshare-zoom-val" onClick={resetZoom} title="Redefinir tamanho">
+                {Math.round(scale * 100)}%
+              </button>
+              <button type="button" onClick={zoomIn} aria-label="Aumentar tamanho">+</button>
+            </div>
           </div>
         )}
 
         <div
           className={`cshare-sticker model-${model}`}
           style={{
-            transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
+            transform: transformCss,
             fontFamily: fontObj.family,
             '--sticker-accent': colorObj.accent,
             '--sticker-ink': colorObj.pillInk,
           }}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
+          {...bindTransform}
         >
           {/* MODELO 1: ROTA */}
           {model === 'route' && (
@@ -474,7 +467,7 @@ export default function CardioShare({ id }) {
 
       {/* Painel inferior de configurações */}
       {!hideControls && (
-        <section className="cshare-dock">
+        <section className={`cshare-dock ${dragging ? 'is-dragging' : ''}`}>
           {/* 5 abas superiores */}
           <div className="cshare-tabs" role="tablist">
             {[

@@ -86,6 +86,7 @@ export async function renderWorkoutShareCanvas({
   gender = 'male', // 'male' | 'female'
   fields = { name: true, duration: true, sets: true, volume: true, exercises: true, brand: true },
   offset = { x: 0, y: 0 },
+  scale = 1,
 }) {
   const W = 1080;
   const H = 1920;
@@ -152,6 +153,7 @@ export async function renderWorkoutShareCanvas({
 
   const dx = (offset?.x || 0) * 2.4;
   const dy = (offset?.y || 0) * 2.4;
+  const sc = Math.max(0.55, Math.min(1.65, +scale || 1));
 
   const drawBrand = (bx, by, align = 'left') => {
     if (!fields.brand) return;
@@ -171,7 +173,9 @@ export async function renderWorkoutShareCanvas({
   };
 
   ctx.save();
-  ctx.translate(dx, dy);
+  ctx.translate(W / 2 + dx, H / 2 + dy);
+  ctx.scale(sc, sc);
+  ctx.translate(-W / 2, -H / 2);
 
   const metricsList = [];
   if (fields.duration) metricsList.push({ val: durationStr, lbl: 'de treino' });

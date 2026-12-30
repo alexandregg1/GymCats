@@ -164,6 +164,7 @@ export async function renderCardioShareCanvas({
   photoUrl = null,
   fields = { time: true, kcal: true, distance: true, pace: false, route: true, brand: true },
   offset = { x: 0, y: 0 }, // deslocamento normalizado em pixels de preview (-150..150)
+  scale = 1,
 }) {
   const W = 1080;
   const H = 1920;
@@ -228,12 +229,15 @@ export async function renderCardioShareCanvas({
   if (fields.distance && (log?.distanceKm || 0) > 0) metrics.push({ val: distStr, lbl: 'distância' });
   if (fields.pace && paceStr !== '--:--') metrics.push({ val: paceStr, lbl: 'ritmo /km' });
 
-  // Aplica deslocamento de posicionamento do usuário
+  // Aplica deslocamento e escala (tamanho) escolhidos pelo usuário
   const dx = (offset?.x || 0) * 2.4;
   const dy = (offset?.y || 0) * 2.4;
+  const sc = Math.max(0.55, Math.min(1.65, +scale || 1));
 
   ctx.save();
-  ctx.translate(dx, dy);
+  ctx.translate(W / 2 + dx, H / 2 + dy);
+  ctx.scale(sc, sc);
+  ctx.translate(-W / 2, -H / 2);
 
   const drawPill = (px, py, label) => {
     ctx.save();
