@@ -1,7 +1,4 @@
-import { useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
-import { Filesystem, Directory } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
+import { useEffect, useRef, useState } from 'react';
 import { useStore, stepsOn, latestWeightKg } from '../lib/store.jsx';
 import { todayKey } from '../lib/date.js';
 import {
@@ -11,9 +8,13 @@ import {
   SHARE_BACKGROUNDS,
   calcStepsMetrics,
   formatActiveTime,
-  renderStepsShareBlob,
-  renderStepsShareBase64,
+  renderStepsShareCanvas,
 } from '../lib/stepsShareCard.js';
+import {
+  preloadShareAssets,
+  shareCanvasSystem,
+  shareCanvasToInstagram,
+} from '../lib/shareExport.js';
 import { StepsRadialGauge } from './Steps.jsx';
 import { goBack } from '../lib/router.js';
 import {
@@ -25,7 +26,7 @@ import {
   IImage,
   ISliders,
   IHand,
-  IDownload,
+  IShare,
   IInstagram,
   ICheck,
 } from '../components/Icons.jsx';
@@ -109,6 +110,10 @@ export default function StepsShare() {
     }
   };
 
+  useEffect(() => {
+    preloadShareAssets();
+  }, []);
+
   const renderOpts = () => ({
     steps,
     stepGoal,
@@ -122,23 +127,21 @@ export default function StepsShare() {
     offset,
   });
 
-  const downloadBlob = (blob) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `gymcats-passos-${bgType === 'transparent' ? 'sem-fundo-' : ''}${today}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1200);
-  };
-
-  const handleDownload = async () => {
+  const handleShareSystem = async () => {
     setBusy(true);
     try {
-      const blob = await renderStepsShareBlob(renderOpts());
-      downloadBlob(blob);
-      toast(bgType === 'transparent' ? 'PNG sem fundo baixado!' : 'Imagem PNG baixada!');
-    } catch {
-      toast('Erro ao gerar imagem');
+      const fileName = `gymcats-passos-${bgType === 'transparent' ? 'sem-fundo-' : ''}${today}.png`;
+      const canvas = await renderStepsShareCanvas(renderOpts());
+      const res = await shareCanvasSystem({
+        canvas,
+        fileName,
+        title: `GymCats · ${fmtNum(steps)} passos`,
+      });
+      if (res?.mode === 'download') {
+        toast(bgType === 'transparent' ? 'PNG sem fundo baixado!' : 'Imagem PNG baixada!');
+      }
+    } catch (e) {
+      if (e?.name !== 'AbortError') toast('Não foi possível compartilhar a imagem');
     }
     setBusy(false);
   };
@@ -147,31 +150,19 @@ export default function StepsShare() {
     setBusy(true);
     try {
       const fileName = `gymcats-passos-${today}.png`;
-      if (Capacitor.isNativePlatform()) {
-        const base64 = await renderStepsShareBase64(renderOpts());
-        const saved = await Filesystem.writeFile({
-          path: fileName,
-          data: base64,
-          directory: Directory.Cache,
-        });
-        await Share.share({
-          title: `GymCats · ${fmtNum(steps)} passos`,
-          files: [saved.uri],
-          dialogTitle: 'Postar no Instagram',
-        });
-      } else {
-        const blob = await renderStepsShareBlob(renderOpts());
-        const file = new File([blob], fileName, { type: 'image/png' });
-        if (navigator.share && navigator.canShare?.({ files: [file] })) {
-          await navigator.share({ title: `GymCats · ${fmtNum(steps)} passos`, files: [file] });
-        } else {
-          downloadBlob(blob);
-          toast(
-            bgType === 'transparent'
-              ? 'PNG sem fundo baixado! Cole nos Stories do Instagram.'
-              : 'PNG baixado! Pronto para postar no Instagram.'
-          );
-        }
+      const canvas = await renderStepsShareCanvas(renderOpts());
+      const res = await shareCanvasToInstagram({
+        canvas,
+        fileName,
+        title: `GymCats · ${fmtNum(steps)} passos`,
+        isSticker: bgType === 'transparent',
+      });
+      if (res?.mode === 'download') {
+        toast(
+          bgType === 'transparent'
+            ? 'PNG sem fundo baixado! Cole nos Stories do Instagram.'
+            : 'PNG baixado! Pronto para postar no Instagram.'
+        );
       }
     } catch (e) {
       if (e?.name !== 'AbortError') toast('Não foi possível compartilhar a imagem');
@@ -611,12 +602,12 @@ export default function StepsShare() {
             <button
               type="button"
               className="cshare-dl-btn"
-              onClick={handleDownload}
+              onClick={handleShareSystem}
               disabled={busy}
-              aria-label="Baixar PNG"
-              title="Baixar PNG"
+              aria-label="Compartilhar imagem"
+              title="Compartilhar imagem"
             >
-              <IDownload width="21" height="21" />
+              <IShare width="21" height="21" />
             </button>
             <button
               type="button"

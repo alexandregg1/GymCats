@@ -1,7 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
-import { Filesystem, Directory } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store.jsx';
 import { formatClock, formatPace } from '../lib/geo.js';
 import {
@@ -10,13 +7,17 @@ import {
   SHARE_FONTS,
   SHARE_BACKGROUNDS,
   normalizeRoutePoints,
-  renderCardioShareBlob,
-  renderCardioShareBase64,
+  renderCardioShareCanvas,
 } from '../lib/cardioShareCard.js';
+import {
+  preloadShareAssets,
+  shareCanvasSystem,
+  shareCanvasToInstagram,
+} from '../lib/shareExport.js';
 import { goBack, navigate } from '../lib/router.js';
 import {
   IChevL, IEye, IEyeOff, IGrid, IPalette, IImage, ISliders, IHand,
-  IDownload, IInstagram, ICheck,
+  IShare, IInstagram, ICheck,
   IRun, IWalk, IBike, IStairs, IRope, IElliptical, IFlameStroke,
 } from '../components/Icons.jsx';
 import { toast } from '../components/UI.jsx';
@@ -116,6 +117,7 @@ export default function CardioShare({ id }) {
     { x: 0.14, y: 0.78 }, { x: 0.36, y: 0.56 }, { x: 0.48, y: 0.22 },
     { x: 0.74, y: 0.14 }, { x: 0.88, y: 0.28 }, { x: 0.66, y: 0.72 }, { x: 0.42, y: 0.84 },
   ];
+  const displayRoutePts = hasRoute ? normPts : thumbPts;
   const cleanTitle = (log.name || 'Corrida').replace(/\s*\(.*?\)\s*/g, '').trim() || 'Cardio';
   const durationStr = formatClock(log.duration || 0);
   const kcalStr = String(Math.round(log.kcal || 0));
@@ -176,6 +178,10 @@ export default function CardioShare({ id }) {
     }
   };
 
+  useEffect(() => {
+    preloadShareAssets();
+  }, []);
+
   const renderOpts = () => ({
     log,
     model,
@@ -187,23 +193,21 @@ export default function CardioShare({ id }) {
     offset,
   });
 
-  const downloadBlob = (blob) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `gymcats-cardio-${bgType === 'transparent' ? 'sem-fundo-' : ''}${log.date}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1200);
-  };
-
-  const handleDownload = async () => {
+  const handleShareSystem = async () => {
     setBusy(true);
     try {
-      const blob = await renderCardioShareBlob(renderOpts());
-      downloadBlob(blob);
-      toast(bgType === 'transparent' ? 'PNG sem fundo baixado!' : 'Imagem PNG baixada!');
-    } catch {
-      toast('Não foi possível gerar a imagem');
+      const fileName = `gymcats-cardio-${bgType === 'transparent' ? 'sem-fundo-' : ''}${log.date}.png`;
+      const canvas = await renderCardioShareCanvas(renderOpts());
+      const res = await shareCanvasSystem({
+        canvas,
+        fileName,
+        title: `GymCats · ${cleanTitle}`,
+      });
+      if (res?.mode === 'download') {
+        toast(bgType === 'transparent' ? 'PNG sem fundo baixado!' : 'Imagem PNG baixada!');
+      }
+    } catch (e) {
+      if (e?.name !== 'AbortError') toast('Erro ao compartilhar imagem');
     }
     setBusy(false);
   };
@@ -212,34 +216,19 @@ export default function CardioShare({ id }) {
     setBusy(true);
     try {
       const fileName = `gymcats-cardio-${log.date}.png`;
-      if (Capacitor.isNativePlatform()) {
-        const base64 = await renderCardioShareBase64(renderOpts());
-        const saved = await Filesystem.writeFile({
-          path: fileName,
-          data: base64,
-          directory: Directory.Cache,
-        });
-        await Share.share({
-          title: `GymCats · ${cleanTitle}`,
-          files: [saved.uri],
-          dialogTitle: 'Postar no Instagram',
-        });
-      } else {
-        const blob = await renderCardioShareBlob(renderOpts());
-        const file = new File([blob], fileName, { type: 'image/png' });
-        if (navigator.share && navigator.canShare?.({ files: [file] })) {
-          await navigator.share({
-            title: `GymCats · ${cleanTitle}`,
-            files: [file],
-          });
-        } else {
-          downloadBlob(blob);
-          toast(
-            bgType === 'transparent'
-              ? 'PNG sem fundo baixado! Cole nos Stories do Instagram.'
-              : 'PNG baixado! Pronto para postar no Instagram.'
-          );
-        }
+      const canvas = await renderCardioShareCanvas(renderOpts());
+      const res = await shareCanvasToInstagram({
+        canvas,
+        fileName,
+        title: `GymCats · ${cleanTitle}`,
+        isSticker: bgType === 'transparent',
+      });
+      if (res?.mode === 'download') {
+        toast(
+          bgType === 'transparent'
+            ? 'PNG sem fundo baixado! Cole nos Stories do Instagram.'
+            : 'PNG baixado! Pronto para postar no Instagram.'
+        );
       }
     } catch (e) {
       if (e?.name !== 'AbortError') toast('Erro ao compartilhar imagem');
@@ -403,9 +392,13 @@ export default function CardioShare({ id }) {
                   {fields.distance && (log.distanceKm || 0) > 0 && <small>{distStr}</small>}
                 </div>
               </div>
-              {fields.route && hasRoute && (
-                <div className="st-split-route">
-                  <RouteSvg normPts={normPts} color={colorObj.accent} width={190} height={115} strokeWidth={3.8} />
+              {fields.route && (
+                <div className="st-split-route featured">
+                  <div className="st-split-route-head">
+                    <span>Rota</span>
+                    {fields.distance && (log.distanceKm || 0) > 0 && <b>{distStr}</b>}
+                  </div>
+                  <RouteSvg normPts={displayRoutePts} color={colorObj.accent} width={235} height={155} strokeWidth={4.2} />
                 </div>
               )}
               {fields.brand && (
@@ -420,17 +413,23 @@ export default function CardioShare({ id }) {
           {model === 'polaroid' && (
             <div className="st-polaroid">
               <div className="st-polaroid-frame">
-                {fields.route && hasRoute && (
-                  <RouteSvg normPts={normPts} color={colorObj.accent} width={190} height={155} strokeWidth={4} />
+                {fields.route && (
+                  <RouteSvg normPts={displayRoutePts} color={colorObj.accent} width={215} height={195} strokeWidth={4.2} />
                 )}
               </div>
               <div className="st-polaroid-caption">
-                <b>{cleanTitle}</b>
-                <span>
-                  {[fields.time ? durationStr : null, fields.kcal ? `${kcalStr} kcal` : null, fields.distance && (log.distanceKm || 0) > 0 ? distStr : null]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
+                <div className="st-polaroid-info">
+                  <b>{cleanTitle}</b>
+                  <span>
+                    {[
+                      fields.time ? durationStr : null,
+                      fields.distance && (log.distanceKm || 0) > 0 ? distStr : null,
+                      fields.kcal ? `${kcalStr} kcal` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </div>
                 {fields.brand && (
                   <img src="./assets/logo-gymcat.png" alt="GymCats" className="st-polaroid-logo" />
                 )}
@@ -661,12 +660,12 @@ export default function CardioShare({ id }) {
             <button
               type="button"
               className="cshare-dl-btn"
-              onClick={handleDownload}
+              onClick={handleShareSystem}
               disabled={busy}
-              aria-label="Baixar PNG"
-              title="Baixar PNG"
+              aria-label="Compartilhar imagem"
+              title="Compartilhar imagem"
             >
-              <IDownload width="21" height="21" />
+              <IShare width="21" height="21" />
             </button>
             <button
               type="button"

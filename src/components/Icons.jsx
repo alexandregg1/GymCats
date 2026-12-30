@@ -54,6 +54,11 @@ export const IImage = (p) => <S {...p}><rect x="3" y="4" width="18" height="16" 
 export const ISliders = (p) => <S {...p}><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="2.2" fill="var(--bg)" /><circle cx="15" cy="17" r="2.2" fill="var(--bg)" /></S>;
 export const IHand = (p) => <S {...p}><path d="M18 11V6a1.5 1.5 0 0 0-3 0v4M15 10V4.5a1.5 1.5 0 0 0-3 0V10M12 10V5.5a1.5 1.5 0 0 0-3 0V12l-1.6-1.6a1.5 1.5 0 0 0-2.1 2.1l3.6 4.7A5 5 0 0 0 12.8 19H14a4 4 0 0 0 4-4v-4Z" /></S>;
 export const IMapPin = (p) => <S {...p}><path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10Z" /><circle cx="12" cy="11" r="2.3" /></S>;
+export const ISearch = (p) => <S {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></S>;
+export const IBarcode = (p) => <S {...p}><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2" /><path d="M8 8v8M12 8v8M16 8v8" /></S>;
+export const IMoreV = (p) => <S {...p}><circle cx="12" cy="5.5" r="1.2" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" /><circle cx="12" cy="18.5" r="1.2" fill="currentColor" stroke="none" /></S>;
+export const IMoreH = (p) => <S {...p}><circle cx="5.5" cy="12" r="1.2" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" /><circle cx="18.5" cy="12" r="1.2" fill="currentColor" stroke="none" /></S>;
+export const IPlusCircle = (p) => <S {...p}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></S>;
 
 /** Foguinho roxo da sequência */
 export const Flame = ({ active = true, ...p }) => (

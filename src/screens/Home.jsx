@@ -137,15 +137,19 @@ export default function Home({ onPlus }) {
             <span className="hero-eyebrow"><ICheck width="14" height="14" /> Treino concluído</span>
             <span className="hero-eyebrow">{doneLogs.length}x hoje</span>
           </div>
-          {doneLogs.map((l) => (
-            <div key={l.id} style={{ marginBottom: 8, maxWidth: '72%' }}>
-              <h2 className="hero-title">{l.name}</h2>
-              <p className="muted small">
-                {l.exercises.length} exercícios · {l.exercises.reduce((s, e) => s + e.sets.length, 0)} séries · {fmtDuration(l.duration)}
-              </p>
+          <div className="home-hero-body">
+            <div className="home-hero-info">
+              {doneLogs.map((l) => (
+                <div key={l.id} style={{ marginBottom: 8 }}>
+                  <h2 className="hero-title">{l.name}</h2>
+                  <p className="muted small">
+                    {l.exercises.length} exercícios · {l.exercises.reduce((s, e) => s + e.sets.length, 0)} séries · {fmtDuration(l.duration)}
+                  </p>
+                </div>
+              ))}
             </div>
-          ))}
-          <img className="hero-cat pixel" src="./assets/avatars/cat-hero.png" alt="" />
+            <img className="hero-cat" src="./assets/avatars/cat-hero.png" alt="" />
+          </div>
           <div className="row" style={{ gap: 8, marginTop: 14, position: 'relative', zIndex: 2 }}>
             <button className="hero-cta" style={{ flex: 1 }} onClick={() => navigate('compartilhar', { id: doneLogs[doneLogs.length - 1].id })}>
               Ver resumo do treino
@@ -158,28 +162,32 @@ export default function Home({ onPlus }) {
             <span className="hero-eyebrow">{isToday ? 'Treino de hoje' : isFuture ? 'Treino planejado' : 'Não realizado'}</span>
             <span className="hero-eyebrow">{w.exercises.length} exercícios</span>
           </div>
-          <h2 className="hero-title">{w.name}</h2>
-          <p className="muted small" style={{ marginTop: 2 }}>
-            {w.exercises.length} exercícios, cerca de {Math.round(estMin)} min
-          </p>
-          {planned.length > 1 && (
-            <div className="chips" style={{ marginTop: 10 }}>
-              {planned.map((p, i) => (
-                <button
-                  key={p.id}
-                  className="chip"
-                  style={i === pick
-                    ? { background: '#fff', color: 'var(--primary-strong)', borderColor: '#fff', padding: '4px 10px', fontSize: 12 }
-                    : { background: 'rgba(255,255,255,.12)', color: '#fff', borderColor: 'rgba(255,255,255,.35)', padding: '4px 10px', fontSize: 12 }}
-                  onClick={() => setPick(i)}
-                >
-                  {p.name}
-                </button>
-              ))}
+          <div className="home-hero-body">
+            <div className="home-hero-info">
+              <h2 className="hero-title">{w.name}</h2>
+              <p className="muted small" style={{ marginTop: 2 }}>
+                {w.exercises.length} exercícios, cerca de {Math.round(estMin)} min
+              </p>
+              {planned.length > 1 && (
+                <div className="chips" style={{ marginTop: 10 }}>
+                  {planned.map((p, i) => (
+                    <button
+                      key={p.id}
+                      className="chip"
+                      style={i === pick
+                        ? { background: '#fff', color: 'var(--primary-strong)', borderColor: '#fff', padding: '4px 10px', fontSize: 12 }
+                        : { background: 'rgba(255,255,255,.12)', color: '#fff', borderColor: 'rgba(255,255,255,.35)', padding: '4px 10px', fontSize: 12 }}
+                      onClick={() => setPick(i)}
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-          <img className="hero-cat pixel" src="./assets/avatars/cat-hero.png" alt="" />
-          <div className="row" style={{ gap: 8, marginTop: 18, position: 'relative', zIndex: 2 }}>
+            <img className="hero-cat" src="./assets/avatars/cat-hero.png" alt="" />
+          </div>
+          <div className="row" style={{ gap: 8, marginTop: 16, position: 'relative', zIndex: 2 }}>
             {isToday ? (
               <button className="hero-cta" style={{ flex: 1 }} onClick={() => startSession(update, data, w)}>
                 <IPlay width="16" height="16" /> Começar treino
@@ -196,9 +204,9 @@ export default function Home({ onPlus }) {
         </div>
       ) : (
         <div className="card">
-          <div className="row">
-            <img src="./assets/avatars/cat-yogamat.png" alt="" className="pixel" style={{ width: 80 }} />
-            <div style={{ flex: 1 }}>
+          <div className="row" style={{ gap: 14 }}>
+            <img src="./assets/avatars/cat-yogamat.png" alt="" style={{ width: 92, flex: 'none', objectFit: 'contain' }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
               <b>{data.workouts.length ? 'Dia de descanso' : 'Nenhum treino criado'}</b>
               <p className="muted small" style={{ margin: '2px 0 10px' }}>
                 {data.workouts.length ? 'Nada planejado para este dia. Que tal um treino livre?' : 'Crie seu primeiro treino ou importe sua ficha.'}

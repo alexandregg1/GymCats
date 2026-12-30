@@ -2,6 +2,7 @@
 // Suporta 5 modelos (rota, destaque, dividido, polaroid, linha) e 3 fundos:
 // 'photo' (foto da galeria), 'gymcats' (logo-gymcat.png), 'transparent' (PNG sem fundo)
 import { formatClock, formatPace, latLngToWorldPx } from './geo.js';
+import { loadImgCached as loadImg } from './shareExport.js';
 
 export const SHARE_MODELS = [
   { id: 'route', label: 'Rota' },
@@ -34,15 +35,7 @@ export const SHARE_BACKGROUNDS = [
   { id: 'transparent', label: 'Sem Fundo' },
 ];
 
-const loadImg = (src) =>
-  new Promise((resolve) => {
-    if (!src) return resolve(null);
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
+// loadImg importado com cache de shareExport.js
 
 function roundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -355,20 +348,45 @@ export async function renderCardioShareCanvas({
       ctx.fillText(distStr, rx + 38, 700);
     }
 
-    // Card inferior com rota
+    // Card inferior maior em destaque com o traçado da rota
     if (fields.route) {
-      roundRect(ctx, padX, 780, W - padX * 2, 460, 42);
-      ctx.fillStyle = 'rgba(22, 18, 32, 0.88)';
+      const routePts = normPts || [
+        { x: 0.14, y: 0.78 }, { x: 0.36, y: 0.56 }, { x: 0.48, y: 0.22 },
+        { x: 0.74, y: 0.14 }, { x: 0.88, y: 0.28 }, { x: 0.66, y: 0.72 }, { x: 0.42, y: 0.84 },
+      ];
+      const boxY = 778;
+      const boxH = 560;
+      const boxW = W - padX * 2;
+      roundRect(ctx, padX, boxY, boxW, boxH, 44);
+      ctx.fillStyle = 'rgba(20, 16, 30, 0.92)';
       ctx.fill();
-      drawRoutePath(ctx, normPts, padX + 120, 840, W - padX * 2 - 240, 340, accent, 14);
+      ctx.strokeStyle = accent;
+      ctx.globalAlpha = 0.42;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      ctx.font = `700 28px ${fontObj.family}`;
+      ctx.textAlign = 'left';
+      ctx.fillText('ROTA', padX + 42, boxY + 62);
+      if ((log?.distanceKm || 0) > 0 && fields.distance) {
+        ctx.fillStyle = accent;
+        ctx.font = `800 32px ${fontObj.family}`;
+        ctx.textAlign = 'right';
+        ctx.fillText(distStr, padX + boxW - 42, boxY + 62);
+        ctx.textAlign = 'left';
+      }
+
+      drawRoutePath(ctx, routePts, padX + 86, boxY + 104, boxW - 172, boxH - 156, accent, 16);
     }
 
-    drawBrand(padX, 1290, 'left');
+    drawBrand(padX, 1396, 'left');
   } else if (model === 'polaroid') {
-    const pw = 820;
-    const ph = 980;
+    const pw = 840;
+    const ph = 1040;
     const px = (W - pw) / 2;
-    const py = 380;
+    const py = 360;
 
     ctx.save();
     ctx.translate(W / 2, py + ph / 2);
@@ -376,48 +394,58 @@ export async function renderCardioShareCanvas({
     ctx.translate(-W / 2, -(py + ph / 2));
 
     // Moldura branca polaroid
-    roundRect(ctx, px, py, pw, ph, 26);
+    roundRect(ctx, px, py, pw, ph, 28);
     ctx.fillStyle = '#f5f2eb';
     ctx.fill();
 
-    // Área escura da foto/rota
-    roundRect(ctx, px + 36, py + 36, pw - 72, 680, 16);
-    ctx.fillStyle = '#15121d';
+    // Área escura da "foto" (traçado da rota em destaque)
+    const frameX = px + 36;
+    const frameY = py + 36;
+    const frameW = pw - 72;
+    const frameH = 748;
+    roundRect(ctx, frameX, frameY, frameW, frameH, 18);
+    ctx.fillStyle = '#14111c';
     ctx.fill();
 
     // Grade sutil dentro da polaroid
     ctx.save();
     ctx.strokeStyle = 'rgba(255,255,255,0.06)';
     ctx.lineWidth = 2;
-    for (let gx = px + 96; gx < px + pw - 36; gx += 75) {
-      ctx.beginPath(); ctx.moveTo(gx, py + 36); ctx.lineTo(gx, py + 716); ctx.stroke();
+    for (let gx = frameX + 60; gx < frameX + frameW; gx += 74) {
+      ctx.beginPath(); ctx.moveTo(gx, frameY); ctx.lineTo(gx, frameY + frameH); ctx.stroke();
     }
-    for (let gy = py + 96; gy < py + 716; gy += 75) {
-      ctx.beginPath(); ctx.moveTo(px + 36, gy); ctx.lineTo(px + pw - 36, gy); ctx.stroke();
+    for (let gy = frameY + 60; gy < frameY + frameH; gy += 74) {
+      ctx.beginPath(); ctx.moveTo(frameX, gy); ctx.lineTo(frameX + frameW, gy); ctx.stroke();
     }
     ctx.restore();
 
     if (fields.route) {
-      drawRoutePath(ctx, normPts, px + 110, py + 110, pw - 220, 530, accent, 14);
+      const routePts = normPts || [
+        { x: 0.14, y: 0.78 }, { x: 0.36, y: 0.56 }, { x: 0.48, y: 0.22 },
+        { x: 0.74, y: 0.14 }, { x: 0.88, y: 0.28 }, { x: 0.66, y: 0.72 }, { x: 0.42, y: 0.84 },
+      ];
+      drawRoutePath(ctx, routePts, frameX + 76, frameY + 76, frameW - 152, frameH - 152, accent, 16);
     }
 
-    // Legenda polaroid
+    // Informações no canto esquerdo da parte branca da Polaroid
+    ctx.textAlign = 'left';
     ctx.fillStyle = '#181420';
     ctx.font = `700 44px ${fontObj.family}`;
-    ctx.fillText(activityLabel, px + 44, py + 792);
+    ctx.fillText(activityLabel, px + 44, py + 862);
     ctx.fillStyle = '#5c556e';
     ctx.font = `600 30px ${fontObj.family}`;
     const summaryLine = [
       fields.time ? durationStr : null,
-      fields.kcal ? `${kcalStr} kcal` : null,
       fields.distance && (log?.distanceKm || 0) > 0 ? distStr : null,
+      fields.kcal ? `${kcalStr} kcal` : null,
     ].filter(Boolean).join(' · ');
-    ctx.fillText(summaryLine, px + 44, py + 846);
+    ctx.fillText(summaryLine, px + 44, py + 914);
 
+    // Logo GymCats no canto direito da parte branca
     if (fields.brand && logoImg) {
-      const lh = 46;
+      const lh = 68;
       const lw = (logoImg.width / logoImg.height) * lh;
-      ctx.drawImage(logoImg, px + 44, py + 885, lw, lh);
+      ctx.drawImage(logoImg, px + pw - 44 - lw, py + 844, lw, lh);
     }
     ctx.restore();
   } else if (model === 'line') {

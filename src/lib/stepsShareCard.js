@@ -2,6 +2,7 @@
 // Modelos: 'arc' (Arco), 'focus' (Em foco), 'card' (Cartão), 'rhythm' (Ritmo), 'column' (Coluna)
 // Fundos: 'photo' (foto da galeria), 'gymcats' (logo-gymcat.png), 'transparent' (PNG sem fundo)
 import { SHARE_COLORS, SHARE_FONTS, SHARE_BACKGROUNDS } from './cardioShareCard.js';
+import { loadImgCached as loadImg } from './shareExport.js';
 
 export { SHARE_COLORS, SHARE_FONTS, SHARE_BACKGROUNDS };
 
@@ -36,15 +37,7 @@ export function formatActiveTime(min) {
 const fmtInt = (n) => Math.round(+n || 0).toLocaleString('pt-BR');
 const fmtDec = (n) => (+n || 0).toFixed(1).replace('.', ',');
 
-const loadImg = (src) =>
-  new Promise((resolve) => {
-    if (!src) return resolve(null);
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
+// loadImg importado com cache de shareExport.js
 
 function roundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);

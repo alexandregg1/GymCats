@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, latestWeightKg } from '../lib/store.jsx';
 import { prepareActivityById, calcIndoorCardio } from '../lib/cardio.js';
-import { formatClock } from '../lib/geo.js';
+import { formatClock, formatPace } from '../lib/geo.js';
 import { todayKey, uid } from '../lib/date.js';
 import { notify } from '../lib/notifications.js';
 import {
@@ -234,46 +234,53 @@ export default function CardioIndoor({
     navigate('cardio-summary', { id: entry.id });
   };
 
-  const IconComp = ICONS[activity.icon] || IRun;
+  const paceStr = activity.speedUnit === 'km/h' ? formatPace(elapsed, distanceKm) : '--:--';
+  const statusLabel = `${activity.label}, ${running ? 'em andamento' : 'pausada'}`;
+  const subtitleLabel = customTitle || (goalProgress ? goalProgress.label : 'Treino livre');
+
+  const waveLines = useMemo(
+    () => Array.from({ length: 18 }, (_, i) => {
+      const t = i / 17;
+      const dy = (t - 0.5) * 92;
+      const yStart = 210 + dy * 0.45;
+      const c1y = 24 + dy * 1.15;
+      const c2y = 290 - dy * 0.85;
+      const yEnd = 215 + dy * 0.9;
+      return {
+        d: `M -30 ${yStart.toFixed(1)} C 110 ${c1y.toFixed(1)}, 230 ${c2y.toFixed(1)}, 450 ${yEnd.toFixed(1)}`,
+        opacity: (0.14 + Math.sin(t * Math.PI) * 0.34).toFixed(2),
+      };
+    }),
+    []
+  );
 
   return (
-    <div className="gps-screen">
-      <header className="gps-header">
+    <div className="indoor-stage">
+      {/* Barra superior minimalista */}
+      <header className="indoor-top-bar">
         <button
           type="button"
-          className="prep-back-btn"
+          className="indoor-min-btn"
           onClick={() => {
             if (elapsed > 10) openSummary();
             else goBack('cardio-prepare');
           }}
           aria-label="Voltar"
         >
-          <IChevL width="20" height="20" />
+          <IChevL width="22" height="22" style={{ transform: 'rotate(-90deg)' }} />
         </button>
 
-        <div className="gps-header-title">
-          <span className="gps-activity-pill">
-            <IconComp width="15" height="15" />
-            {customTitle || `${activity.label} · ${activity.indoorLabel}`}
-          </span>
+        <div className="indoor-status-pill">
+          <span className={`indoor-status-dot ${running ? 'is-running' : 'is-paused'}`} />
+          <span>{statusLabel}</span>
         </div>
-        <span style={{ width: 42 }} />
+
+        <span style={{ width: 40 }} />
       </header>
 
-      {goalProgress && (
-        <div className="gps-goal-bar" style={{ marginTop: 6 }}>
-          <div className="gps-goal-head">
-            <span>{goalProgress.done ? 'Meta concluída!' : 'Meta de hoje'}</span>
-            <b>{goalProgress.label}</b>
-          </div>
-          <div className="progress" style={{ height: 6 }}>
-            <div style={{ width: `${goalProgress.pct}%` }} />
-          </div>
-        </div>
-      )}
-
+      {/* Bloco de corrida ao vivo (quando configurado) */}
       {currentStage && stageMeta && (
-        <div className="rblock-live-card" style={{ '--block-color': stageMeta.color, marginTop: 6 }}>
+        <div className="rblock-live-card" style={{ '--block-color': stageMeta.color, marginBottom: 4 }}>
           <div className="rblock-live-top">
             <div className="row" style={{ gap: 8 }}>
               <span className="rblock-dot" />
@@ -305,77 +312,135 @@ export default function CardioIndoor({
         </div>
       )}
 
-      {/* Relógio principal */}
-      <section className="indoor-hero-card">
-        <span className="gps-metric-lbl">TEMPO DECORRIDO</span>
-        <div className="indoor-clock">{formatClock(elapsed)}</div>
+      {/* Área visual com ondas roxas + nova logo GymCats de fundo */}
+      <div className={`indoor-wave-visual ${running ? 'is-running' : 'is-paused'}`} aria-hidden="true">
+        <img
+          src="./assets/logo-gymcat.png"
+          alt=""
+          className="indoor-bg-logo"
+        />
+        <svg viewBox="0 0 420 280" preserveAspectRatio="none" className="indoor-wave-svg">
+          <defs>
+            <linearGradient id="indoorWaveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#6c3ef0" stopOpacity="0.12" />
+              <stop offset="35%" stopColor="#a98eff" stopOpacity="0.9" />
+              <stop offset="70%" stopColor="#7c4dff" stopOpacity="0.85" />
+              <stop offset="100%" stopColor="#a98eff" stopOpacity="0.35" />
+            </linearGradient>
+          </defs>
+          {waveLines.map((w, idx) => (
+            <path
+              key={idx}
+              d={w.d}
+              fill="none"
+              stroke="url(#indoorWaveGrad)"
+              strokeWidth="1.25"
+              opacity={w.opacity}
+            />
+          ))}
+        </svg>
+      </div>
 
-        <div className="gps-sub-grid" style={{ marginTop: 18 }}>
-          <div className="gps-sub-card">
-            <b className="accent">{fmtNum(kcal)}</b>
-            <span>kcal est.</span>
+      {/* Relógio principal centralizado no padrão GymCats */}
+      <section className="indoor-center-hero">
+        <div className="indoor-clock-lg">{formatClock(elapsed)}</div>
+        <div className="indoor-subtitle">{subtitleLabel}</div>
+
+        {goalProgress && (
+          <div className="indoor-goal-mini">
+            <div className="progress thin" style={{ width: 160 }}>
+              <div style={{ width: `${goalProgress.pct}%` }} />
+            </div>
           </div>
-          <div className="gps-sub-card">
-            <b>
-              {activity.speedUnit === 'km/h'
-                ? distanceKm.toFixed(2).replace('.', ',')
-                : fmtNum(steps)}
-            </b>
-            <span>{activity.speedUnit === 'km/h' ? 'km est.' : activity.id === 'stairs' ? 'degraus' : 'passos'}</span>
+        )}
+
+        {/* Faixa de 3 métricas com divisórias sutis */}
+        <div className="indoor-metrics-strip">
+          <div className="indoor-metric-col">
+            <div className="indoor-metric-val">
+              <b>
+                {activity.speedUnit === 'km/h'
+                  ? distanceKm.toFixed(2).replace('.', ',')
+                  : fmtNum(steps)}
+              </b>
+              <small>
+                {activity.speedUnit === 'km/h' ? 'km' : activity.id === 'stairs' ? 'degraus' : 'passos'}
+              </small>
+            </div>
+            <span className="indoor-metric-lbl">
+              {activity.speedUnit === 'km/h' ? 'distância' : 'acumulado'}
+            </span>
           </div>
-          <div className="gps-sub-card">
-            <b>{String(weightKg).replace('.', ',')}</b>
-            <span>kg base</span>
+
+          <div className="indoor-metric-sep" />
+
+          <div className="indoor-metric-col">
+            <div className="indoor-metric-val">
+              <b>{activity.speedUnit === 'km/h' ? paceStr : String(speed).replace('.', ',')}</b>
+              <small>{activity.speedUnit === 'km/h' ? '/km' : activity.speedUnit}</small>
+            </div>
+            <span className="indoor-metric-lbl">
+              {activity.speedUnit === 'km/h' ? 'ritmo médio' : 'ritmo atual'}
+            </span>
+          </div>
+
+          <div className="indoor-metric-sep" />
+
+          <div className="indoor-metric-col">
+            <div className="indoor-metric-val">
+              <b>{fmtNum(kcal)}</b>
+              <small>kcal</small>
+            </div>
+            <span className="indoor-metric-lbl">calorias</span>
           </div>
         </div>
       </section>
 
-      {/* Ajustes ao vivo do aparelho */}
-      <section className="prep-section" style={{ marginTop: 16 }}>
-        <h2 className="prep-section-title">Ajustar durante o treino</h2>
-
-        <div className="prep-adjust-card">
-          <div className="prep-adjust-copy">
-            <b>{activity.speedLabel}</b>
-            <span>Altere conforme o painel do aparelho</span>
-          </div>
-          <div className="prep-stepper">
-            <button type="button" className="prep-step-btn" onClick={() => adjustSpeed(-activity.speedStep)} aria-label="Diminuir">−</button>
-            <div className="prep-step-val">
-              <b>{String(speed).replace('.', ',')}</b>
-              <span>{activity.speedUnit}</span>
+      {/* Cards de ajuste ao vivo (Velocidade atual + Inclinação) */}
+      <section className={`indoor-adj-grid ${activity.hasIncline ? 'two-col' : 'one-col'}`}>
+        <div className="indoor-adj-card">
+          <div className="indoor-adj-head">
+            <span>{activity.speedLabel}</span>
+            <div className="indoor-adj-num">
+              <b>{String(speed.toFixed(activity.speedStep < 1 ? 1 : 0)).replace('.', ',')}</b>
+              <small>{activity.speedUnit}</small>
             </div>
-            <button type="button" className="prep-step-btn" onClick={() => adjustSpeed(activity.speedStep)} aria-label="Aumentar">+</button>
+          </div>
+          <div className="indoor-adj-btns">
+            <button type="button" className="indoor-adj-btn" onClick={() => adjustSpeed(-activity.speedStep)} aria-label="Diminuir">−</button>
+            <button type="button" className="indoor-adj-btn" onClick={() => adjustSpeed(activity.speedStep)} aria-label="Aumentar">+</button>
           </div>
         </div>
 
         {activity.hasIncline && (
-          <div className="prep-adjust-card">
-            <div className="prep-adjust-copy">
-              <b>Inclinação</b>
-              <span>Ajuste ao vivo</span>
-            </div>
-            <div className="prep-stepper">
-              <button type="button" className="prep-step-btn" onClick={() => adjustIncline(-1)} aria-label="Diminuir">−</button>
-              <div className="prep-step-val">
+          <div className="indoor-adj-card">
+            <div className="indoor-adj-head">
+              <span>Inclinação</span>
+              <div className="indoor-adj-num">
                 <b>{incline}</b>
-                <span>%</span>
+                <small>%</small>
               </div>
-              <button type="button" className="prep-step-btn" onClick={() => adjustIncline(1)} aria-label="Aumentar">+</button>
+            </div>
+            <div className="indoor-adj-btns">
+              <button type="button" className="indoor-adj-btn" onClick={() => adjustIncline(-1)} aria-label="Diminuir inclinação">−</button>
+              <button type="button" className="indoor-adj-btn" onClick={() => adjustIncline(1)} aria-label="Aumentar inclinação">+</button>
             </div>
           </div>
         )}
       </section>
 
-      <div className="gps-controls" style={{ marginTop: 'auto', paddingTop: 12 }}>
+      {/* Controles inferiores (Retomar / Pausar + Finalizar) */}
+      <div className="indoor-bottom-bar">
         <button
           type="button"
-          className={`gps-ctrl-main ${running ? 'is-running' : 'is-paused'}`}
+          className={`indoor-main-cta ${running ? 'is-running' : 'is-paused'}`}
           onClick={() => setRunning((r) => !r)}
         >
-          {running ? <><IPause width="20" height="20" /><span>Pausar</span></> : <><IPlay width="20" height="20" fill="currentColor" /><span>Retomar</span></>}
+          {running
+            ? <><IPause width="20" height="20" /><span>Pausar</span></>
+            : <><IPlay width="20" height="20" fill="currentColor" /><span>Retomar</span></>}
         </button>
-        <button type="button" className="gps-ctrl-stop" onClick={openSummary}>
+        <button type="button" className="indoor-stop-btn" onClick={openSummary} aria-label="Finalizar atividade">
           <IStop width="18" height="18" />
           <span>Finalizar</span>
         </button>

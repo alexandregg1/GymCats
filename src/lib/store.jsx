@@ -7,18 +7,28 @@ const SESSION_KEY = 'gymcats:session';
 const THEME_KEY = 'gymcats:theme';
 const dataKey = (id) => `gymcats:data:${id}`;
 
-export const AVATARS = ['cat-tininim.png', 'cat-lola.png', 'cat-yuumi.png', 'cat-dumbbell.png', 'cat-clipboard.png', 'cat-yogamat.png'];
+export const AVATARS = ['cat-tininim.png', 'cat-lola.png', 'cat-yuumi.png', 'cat-dumbbell.png', 'cat-mafalda.png', 'cat-jose.png'];
 /** Nomes dos gatos do GymCats (exibidos no seletor de avatar) */
 export const AVATAR_NAMES = {
   'cat-tininim.png': 'Tininim',
   'cat-lola.png': 'Lola',
   'cat-yuumi.png': 'Yuumi',
   'cat-dumbbell.png': 'Dara',
+  'cat-mafalda.png': 'Mafalda',
+  'cat-jose.png': 'José (Daro)',
   'cat-clipboard.png': 'Mafalda',
   'cat-yogamat.png': 'José (Daro)',
 };
+const LEGACY_AVATAR_MAP = {
+  'cat-clipboard.png': 'cat-mafalda.png',
+  'cat-yogamat.png': 'cat-jose.png',
+};
 export const isCustomAvatar = (a) => typeof a === 'string' && (a.startsWith('data:') || a.startsWith('http'));
-export const avatarUrl = (a) => (isCustomAvatar(a) ? a : `./assets/avatars/${a || AVATARS[0]}`);
+export const avatarUrl = (a) => {
+  if (isCustomAvatar(a)) return a;
+  const file = LEGACY_AVATAR_MAP[a] || a || AVATARS[0];
+  return `./assets/avatars/${file}`;
+};
 
 export const MEALS = [
   { key: 'breakfast', label: 'Café da manhã', icon: '☕' },
@@ -59,6 +69,8 @@ export const defaultData = () => ({
   water: {},
   steps: {},
   meals: {},
+  savedMeals: [],
+  customFoods: [],
   measurements: [],
   favoriteExercises: [],
   customExercises: [],

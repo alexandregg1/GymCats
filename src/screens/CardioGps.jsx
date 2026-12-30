@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, latestWeightKg } from '../lib/store.jsx';
 import { prepareActivityById, calcGpsCardio } from '../lib/cardio.js';
 import {
-  haversineMeters,
   formatPace,
   formatClock,
   simplifyRoute,
   nextSimulatedPoint,
 } from '../lib/geo.js';
+import { createGpsFilter, MAX_ACCURACY_M } from '../lib/gpsFilter.js';
 import { todayKey, uid } from '../lib/date.js';
 import { notify } from '../lib/notifications.js';
 import {
@@ -58,7 +58,10 @@ export default function CardioGps({ activityId = 'run', goal = 'free', goalVal =
 
   const runningRef = useRef(running);
   runningRef.current = running;
-  const lastPointRef = useRef(null);
+  const gpsFilterRef = useRef(null);
+  if (!gpsFilterRef.current) {
+    gpsFilterRef.current = createGpsFilter(activityId, Date.now());
+  }
   const simStepRef = useRef(0);
   const simOriginRef = useRef(null);
   const goalReachedRef = useRef(false);
@@ -78,32 +81,34 @@ export default function CardioGps({ activityId = 'run', goal = 'free', goalVal =
     return () => clearInterval(id);
   }, [running, showSummary]);
 
-  // Processa um novo ponto GPS (real ou simulado)
-  const ingestPoint = (pt) => {
-    setCurrentPos(pt);
-    if (typeof pt.accuracy === 'number') setAccuracy(Math.round(pt.accuracy));
+  // Processa um novo ponto GPS (real ou simulado) usando filtro anti-deriva e anti-salto
+  const ingestPoint = (pt, { isSimulated = false } = {}) => {
+    const acc = typeof pt.accuracy === 'number' && Number.isFinite(pt.accuracy) ? pt.accuracy : 999;
+    setAccuracy(Math.round(acc));
+
+    // Atualiza o marcador visual no mapa quando a precisão é razoável, sem gravar rota ainda
+    if (acc <= 80) {
+      setCurrentPos(pt);
+    }
 
     if (!runningRef.current) return;
 
-    const prev = lastPointRef.current;
-    if (!prev) {
-      lastPointRef.current = pt;
-      setRoute((r) => [...r, pt]);
+    const res = gpsFilterRef.current.ingest(pt);
+    if (!res.accepted) {
+      // Se parado (Doppler), zera velocidade instantânea exibida
+      if (res.reason === 'stationary_doppler') setSpeedKmh(0);
       return;
     }
 
-    const d = haversineMeters(prev, pt);
-    const dtSec = Math.max(0.5, (pt.ts - prev.ts) / 1000);
-    const instSpeedMs = d / dtSec;
-
-    // Ignora ruído parado (< 2.5m) ou saltos irreais (> 45 m/s = 162 km/h)
-    if (d < 2.5 || instSpeedMs > 45) return;
-
-    lastPointRef.current = pt;
-    setDistanceM((m) => m + d);
-    setRoute((r) => [...r, pt]);
-    const kmh = pt.speed != null && pt.speed >= 0 ? pt.speed * 3.6 : instSpeedMs * 3.6;
-    setSpeedKmh(Math.round(kmh * 10) / 10);
+    setCurrentPos(res.point);
+    if (res.distanceM > 0) {
+      setDistanceM((m) => m + res.distanceM);
+    }
+    setRoute((r) => [...r, res.point]);
+    setSpeedKmh(res.speedKmh);
+    if (!isSimulated && acc <= MAX_ACCURACY_M) {
+      setGpsState('active');
+    }
   };
 
   // WatchPosition real do navegador / celular
@@ -117,9 +122,7 @@ export default function CardioGps({ activityId = 'run', goal = 'free', goalVal =
     setGpsState('searching');
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        const acc = pos.coords.accuracy || 0;
-        // Ignora leituras muito imprecisas (> 65m) se já tivermos fix
-        if (acc > 65 && lastPointRef.current) return;
+        const acc = typeof pos.coords.accuracy === 'number' ? pos.coords.accuracy : 999;
         const pt = {
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
@@ -127,14 +130,20 @@ export default function CardioGps({ activityId = 'run', goal = 'free', goalVal =
           speed: pos.coords.speed,
           ts: pos.timestamp || Date.now(),
         };
-        if (!simOriginRef.current) simOriginRef.current = { lat: pt.lat, lng: pt.lng };
-        setGpsState('active');
+        if (!simOriginRef.current && acc <= 80) {
+          simOriginRef.current = { lat: pt.lat, lng: pt.lng };
+        }
+        if (acc > MAX_ACCURACY_M) {
+          setGpsState('weak');
+        } else {
+          setGpsState('active');
+        }
         ingestPoint(pt);
       },
       (err) => {
         setGpsState(err.code === 1 ? 'denied' : 'error');
       },
-      { enableHighAccuracy: true, maximumAge: 1500, timeout: 15000 }
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
     );
 
     return () => navigator.geolocation.clearWatch(watchId);
@@ -144,13 +153,14 @@ export default function CardioGps({ activityId = 'run', goal = 'free', goalVal =
   // Modo de simulação GPS (útil para testar no computador desktop sem se deslocar)
   useEffect(() => {
     if (!simulating || showSummary) return;
+    gpsFilterRef.current.reset(Date.now());
     setGpsState('simulated');
     const baseSpeed = activity.id === 'bike' ? 20 : activity.id === 'walk' ? 5.5 : 9.5;
     const id = setInterval(() => {
       if (!runningRef.current) return;
       simStepRef.current += 1;
       const pt = nextSimulatedPoint(simOriginRef.current || currentPos, simStepRef.current, baseSpeed);
-      ingestPoint(pt);
+      ingestPoint(pt, { isSimulated: true });
     }, 1000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -259,7 +269,7 @@ export default function CardioGps({ activityId = 'run', goal = 'free', goalVal =
       weightKg,
       pace: paceStr,
       avgSpeedKmh: Math.round(avgSpeedKmh * 10) / 10,
-      route: simplifyRoute(route),
+      route: distanceM >= 15 && route.length >= 2 ? simplifyRoute(route) : [],
       createdAt: Date.now(),
     };
     clearCardioLaunchConfig();
@@ -292,7 +302,7 @@ export default function CardioGps({ activityId = 'run', goal = 'free', goalVal =
       weightKg,
       pace: paceStr,
       avgSpeedKmh: Math.round(avgSpeedKmh * 10) / 10,
-      route: simplifyRoute(route),
+      route: distanceM >= 15 && route.length >= 2 ? simplifyRoute(route) : [],
       createdAt: Date.now(),
     };
     update((d) => {
@@ -318,16 +328,18 @@ export default function CardioGps({ activityId = 'run', goal = 'free', goalVal =
       ? 'GPS simulado (teste)'
       : gpsState === 'active'
         ? `GPS ativo${accuracy != null ? ` · ±${accuracy}m` : ''}`
-        : gpsState === 'denied'
-          ? 'Permissão de localização negada'
-          : gpsState === 'error'
-            ? 'GPS indisponível neste dispositivo'
-            : 'Buscando sinal GPS...';
+        : gpsState === 'weak'
+          ? `Sinal GPS fraco (${accuracy != null ? `±${accuracy}m` : ''}) · vá p/ área aberta`
+          : gpsState === 'denied'
+            ? 'Permissão de localização negada'
+            : gpsState === 'error'
+              ? 'GPS indisponível neste dispositivo'
+              : 'Buscando sinal GPS...';
 
   const statusTone =
     gpsState === 'active' || gpsState === 'simulated'
       ? 'ok'
-      : gpsState === 'denied' || gpsState === 'error'
+      : gpsState === 'weak' || gpsState === 'denied' || gpsState === 'error'
         ? 'warn'
         : 'neutral';
 

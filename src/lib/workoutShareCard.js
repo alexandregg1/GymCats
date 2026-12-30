@@ -5,6 +5,7 @@ import { workoutStats } from './shareCard.js';
 import { formatClock } from './geo.js';
 import { SHARE_COLORS, SHARE_FONTS, SHARE_BACKGROUNDS } from './cardioShareCard.js';
 import { buildAnatomySvgString } from '../components/AnatomySilhouette.jsx';
+import { loadImgCached as loadImg } from './shareExport.js';
 
 export { SHARE_COLORS, SHARE_FONTS, SHARE_BACKGROUNDS };
 
@@ -15,16 +16,6 @@ export const WORKOUT_SHARE_MODELS = [
   { id: 'highlight', label: 'Destaque' },
   { id: 'column', label: 'Coluna' },
 ];
-
-const loadImg = (src) =>
-  new Promise((resolve) => {
-    if (!src) return resolve(null);
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
 
 const svgToImg = (svgStr) =>
   loadImg(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgStr)}`);
@@ -113,11 +104,17 @@ export async function renderWorkoutShareCanvas({
   const volumeStr = formatVolume(volume);
   const best = getBestRecord(log);
 
+  const needFront = model === 'body' || model === 'front_back';
+  const needBack = model === 'front_back';
   const [logoImg, userPhoto, frontBodyImg, backBodyImg] = await Promise.all([
     loadImg('./assets/logo-gymcat.png'),
     bgType === 'photo' && photoUrl ? loadImg(photoUrl) : Promise.resolve(null),
-    svgToImg(buildAnatomySvgString({ counts: muscleCounts, exercises: log?.exercises, gender, side: 'front', accent })),
-    svgToImg(buildAnatomySvgString({ counts: muscleCounts, exercises: log?.exercises, gender, side: 'back', accent })),
+    needFront
+      ? svgToImg(buildAnatomySvgString({ counts: muscleCounts, exercises: log?.exercises, gender, side: 'front', accent }))
+      : Promise.resolve(null),
+    needBack
+      ? svgToImg(buildAnatomySvgString({ counts: muscleCounts, exercises: log?.exercises, gender, side: 'back', accent }))
+      : Promise.resolve(null),
   ]);
 
   const drawBodySide = (side, x, y, w, h) => {
