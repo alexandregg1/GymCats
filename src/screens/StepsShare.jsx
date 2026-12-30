@@ -60,6 +60,7 @@ export default function StepsShare() {
   const [busy, setBusy] = useState(false);
 
   const fileInputRef = useRef(null);
+  const stageRef = useRef(null);
   const {
     offset,
     scale,
@@ -116,6 +117,9 @@ export default function StepsShare() {
     fields,
     offset,
     scale,
+    stageSize: stageRef.current
+      ? { w: stageRef.current.clientWidth, h: stageRef.current.clientHeight }
+      : null,
   });
 
   const handleShareSystem = async () => {
@@ -205,7 +209,7 @@ export default function StepsShare() {
       </header>
 
       {/* Palco arrastável */}
-      <div className="cshare-stage">
+      <div className="cshare-stage" ref={stageRef}>
         {!hideControls && !dragging && (
           <div className="cshare-stage-tools">
             <div className="cshare-drag-hint">

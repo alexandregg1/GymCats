@@ -16,13 +16,14 @@ import CardioShare from './screens/CardioShare.jsx';
 import Steps from './screens/Steps.jsx';
 import StepsConfig from './screens/StepsConfig.jsx';
 import StepsShare from './screens/StepsShare.jsx';
+import Water from './screens/Water.jsx';
 import MyWorkouts from './screens/MyWorkouts.jsx';
 import WorkoutEditor from './screens/WorkoutEditor.jsx';
 import Session from './screens/Session.jsx';
 import WorkoutShare from './screens/WorkoutShare.jsx';
 import Settings from './screens/Settings.jsx';
 import { useReminders } from './lib/notifications.js';
-import { syncStepsSilent, isNativeHealth } from './lib/googleHealth.js';
+import { syncStepsWeekSilent, isNativeHealth } from './lib/googleHealth.js';
 import {
   isNativeStepSensor,
   getStepSensorAvailability,
@@ -41,30 +42,63 @@ export default function App() {
   const [route, setRoute] = useState(parseRoute);
   const [sheet, setSheet] = useState(false);
 
-  // Sincroniza passos do Health Connect (inclui Samsung Health) automaticamente ao abrir/voltar ao app
+  // Sincroniza passos do Health Connect (Samsung Health) ao abrir, voltar ao app e em tempo real (a cada 20s)
   useEffect(() => {
     if (!user || !data || !isNativeHealth()) return;
+    let inFlight = false;
     let lastRun = 0;
-    const syncNow = async () => {
-      if (Date.now() - lastRun < 60_000) return;
+
+    const emitState = (syncing) => {
+      window.__gymcatsHealthSyncing = syncing;
+      window.dispatchEvent(new CustomEvent('gymcats:health-sync-state', { detail: { syncing } }));
+    };
+
+    const syncNow = async (force = false) => {
+      if (inFlight) return;
+      if (!force && Date.now() - lastRun < 3_000) return;
+      inFlight = true;
       lastRun = Date.now();
-      const steps = await syncStepsSilent();
-      if (steps != null) {
-        const k = todayKey();
-        update((d) => {
-          d.steps[k] = Math.max(d.steps[k] || 0, steps);
-          d.settings.google.connected = true;
-          d.settings.google.lastSync = Date.now();
-        });
+      emitState(true);
+      try {
+        const byDay = await syncStepsWeekSilent(7);
+        if (byDay) {
+          const today = todayKey();
+          update((d) => {
+            d.steps = d.steps || {};
+            for (const [k, val] of Object.entries(byDay)) {
+              if (typeof val !== 'number' || val < 0) continue;
+              // Health Connect já deduplica Samsung Health + relógio + celular conforme prioridade do usuário
+              if (k === today) {
+                d.steps[k] = val > 0 ? val : (d.steps[k] || 0);
+              } else {
+                d.steps[k] = Math.max(d.steps[k] || 0, val);
+              }
+            }
+            d.settings.google.connected = true;
+            d.settings.google.lastSync = Date.now();
+          });
+        }
+      } finally {
+        inFlight = false;
+        emitState(false);
       }
     };
-    syncNow();
-    const onVisible = () => { if (!document.hidden) syncNow(); };
+
+    syncNow(true);
+    const intervalId = setInterval(() => {
+      if (!document.hidden) syncNow(false);
+    }, 20_000);
+    const onVisible = () => { if (!document.hidden) syncNow(true); };
+    const onManual = () => syncNow(true);
     document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', syncNow);
+    window.addEventListener('focus', onVisible);
+    window.addEventListener('gymcats:health-sync', onManual);
     return () => {
+      clearInterval(intervalId);
       document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', syncNow);
+      window.removeEventListener('focus', onVisible);
+      window.removeEventListener('gymcats:health-sync', onManual);
+      emitState(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
@@ -166,6 +200,7 @@ export default function App() {
     case 'passos': screen = <Steps />; break;
     case 'passos-config': screen = <StepsConfig />; break;
     case 'passos-share': screen = <StepsShare />; break;
+    case 'agua': screen = <Water />; break;
     case 'treinos': screen = <MyWorkouts onCreate={() => setSheet(true)} />; break;
     case 'editor': screen = <WorkoutEditor id={route.params.id} mode={route.params.mode} />; break;
     case 'sessao': screen = <Session />; break;

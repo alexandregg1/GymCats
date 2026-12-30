@@ -33,6 +33,13 @@ export default function Home({ onPlus }) {
   const [showStreak, setShowStreak] = useState(false);
   const [waterSheet, setWaterSheet] = useState(false);
   const [stepsSheet, setStepsSheet] = useState(false);
+  const [stepsSyncing, setStepsSyncing] = useState(() => !!window.__gymcatsHealthSyncing);
+
+  useEffect(() => {
+    const onSyncState = (ev) => setStepsSyncing(!!ev.detail?.syncing);
+    window.addEventListener('gymcats:health-sync-state', onSyncState);
+    return () => window.removeEventListener('gymcats:health-sync-state', onSyncState);
+  }, []);
 
   const week = weekOf(new Date());
   const weekKeys = useMemo(() => new Set(week.map((d) => toKey(d))), [week]);
@@ -81,7 +88,13 @@ export default function Home({ onPlus }) {
 
   const quickAddWater = (e, amount) => {
     e.stopPropagation();
-    update((d) => { d.water[today] = Math.max(0, (d.water[today] || 0) + amount); });
+    update((d) => {
+      d.water = d.water || {};
+      d.waterLogs = d.waterLogs || {};
+      d.waterLogs[today] = d.waterLogs[today] || [];
+      d.waterLogs[today].push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ml: amount, ts: Date.now() });
+      d.water[today] = Math.max(0, (d.water[today] || 0) + amount);
+    });
     toast(`+${amount} ml de água 💧`);
   };
 
@@ -247,16 +260,20 @@ export default function Home({ onPlus }) {
               <IFoot width="16" height="16" style={{ color: 'var(--primary)' }} />
               <span className="muted small" style={{ fontWeight: 600 }}>Passos</span>
             </div>
-            <IChevR width="15" height="15" className="muted" />
+            {stepsSyncing
+              ? <IRefresh width="14" height="14" style={{ color: 'var(--primary)', animation: 'spin 1s linear infinite' }} />
+              : <IChevR width="15" height="15" className="muted" />}
           </div>
           <div className="kpi-num">{fmtNum(steps)}</div>
-          <div className="muted tiny" style={{ marginBottom: 10 }}>de {fmtNum(stepGoal)}</div>
+          <div className="muted tiny" style={{ marginBottom: 10 }}>
+            {stepsSyncing ? 'Sincronizando…' : `de ${fmtNum(stepGoal)}`}
+          </div>
           <div className="progress thin">
             <div style={{ width: `${Math.min(100, (steps / Math.max(1, stepGoal)) * 100)}%` }} />
           </div>
         </div>
 
-        <div className="card home-kpi" onClick={() => setWaterSheet(true)} role="button" tabIndex={0}>
+        <div className="card home-kpi" onClick={() => navigate('agua')} role="button" tabIndex={0}>
           <div className="row between" style={{ marginBottom: 10 }}>
             <div className="row" style={{ gap: 6 }}>
               <IDrop width="16" height="16" style={{ color: 'var(--water)' }} />

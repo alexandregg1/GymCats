@@ -16,7 +16,7 @@ import {
 } from '../lib/date.js';
 import { calcStepsMetrics } from '../lib/stepsShareCard.js';
 import { goBack, navigate } from '../lib/router.js';
-import { syncSteps, isNativeHealth } from '../lib/googleHealth.js';
+import { syncSteps, syncStepsWeekSilent, isNativeHealth } from '../lib/googleHealth.js';
 import {
   isNativeStepSensor,
   getStepSensorAvailability,
@@ -125,11 +125,50 @@ export default function Steps() {
   const [selectedDayKey, setSelectedDayKey] = useState(today);
   const [selectedMonthIdx, setSelectedMonthIdx] = useState(5); // último mês (atual)
   const [configOpen, setConfigOpen] = useState(false);
+  const [syncing, setSyncing] = useState(() => !!window.__gymcatsHealthSyncing);
 
   // Estado do sensor nativo
   const [sensor, setSensor] = useState({ available: false, granted: false });
   const sensorOn = !!data.settings.stepSensor?.enabled;
   const healthConnected = !!data.settings.google?.connected;
+
+  // Escuta estado global de sincronização e dispara atualização imediata ao abrir a tela
+  useEffect(() => {
+    const onSyncState = (ev) => setSyncing(!!ev.detail?.syncing);
+    window.addEventListener('gymcats:health-sync-state', onSyncState);
+    if (isNativeHealth()) {
+      window.dispatchEvent(new Event('gymcats:health-sync'));
+    }
+    return () => window.removeEventListener('gymcats:health-sync-state', onSyncState);
+  }, []);
+
+  const handleManualSync = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      const total = await syncSteps(data.settings.google?.clientId);
+      const byDay = isNativeHealth() ? await syncStepsWeekSilent(7) : null;
+      update((d) => {
+        d.steps = d.steps || {};
+        if (byDay) {
+          for (const [k, val] of Object.entries(byDay)) {
+            if (typeof val === 'number' && val >= 0) {
+              d.steps[k] = k === today ? (val > 0 ? val : (d.steps[k] || 0)) : Math.max(d.steps[k] || 0, val);
+            }
+          }
+        }
+        if (typeof total === 'number') {
+          d.steps[today] = total;
+        }
+        d.settings.google.connected = true;
+        d.settings.google.lastSync = Date.now();
+      });
+      toast(`Sincronizado: ${fmtNum(total)} passos hoje`);
+    } catch (e) {
+      toast(e?.message || 'Não foi possível sincronizar com o Health Connect');
+    }
+    setSyncing(false);
+  };
 
   useEffect(() => {
     if (!isNativeStepSensor()) return;
@@ -259,14 +298,30 @@ export default function Steps() {
           <div className="steps-status-row">
             <span className={`steps-status-dot ${countingAuto ? 'on' : ''}`} />
             <span>
-              {countingAuto
-                ? 'Contando pelo celular'
-                : 'Toque na engrenagem para ajustar'}
+              {syncing
+                ? 'Sincronizando passos…'
+                : healthConnected
+                  ? 'Sincronizado via Health Connect'
+                  : countingAuto
+                    ? 'Contando pelo celular'
+                    : 'Toque na engrenagem para ajustar'}
             </span>
           </div>
         </div>
 
         <div className="row" style={{ gap: 8 }}>
+          {isNativeHealth() && (
+            <button
+              type="button"
+              className="steps-circle-btn"
+              onClick={handleManualSync}
+              disabled={syncing}
+              aria-label="Sincronizar passos com Health Connect"
+              title="Sincronizar agora"
+            >
+              <IRefresh width="18" height="18" style={syncing ? { animation: 'spin 1s linear infinite' } : undefined} />
+            </button>
+          )}
           <button
             type="button"
             className="steps-circle-btn"

@@ -1697,6 +1697,7 @@ textarea.input { resize: vertical; min-height: 120px; font-family: ui-monospace,
   position: relative;
   display: flex;
   flex-direction: column;
+  height: 100dvh;
   min-height: 100dvh;
   margin: calc(-1 * (var(--safe-t) + 12px)) -16px calc(-1 * (var(--nav-h) + var(--safe-b) + 28px));
   padding-top: var(--safe-t);
@@ -1773,15 +1774,14 @@ textarea.input { resize: vertical; min-height: 120px; font-family: ui-monospace,
 }
 
 .cshare-stage {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 5;
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 10px 24px 18px;
-  min-height: 360px;
+  padding: calc(var(--safe-t) + 56px) 24px calc(var(--safe-b) + 24px);
 }
 .cshare-drag-hint {
   position: absolute;
@@ -1994,7 +1994,12 @@ textarea.input { resize: vertical; min-height: 120px; font-family: ui-monospace,
 
 /* Dock inferior de opções */
 .cshare-dock {
-  position: relative;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 520px;
+  margin: 0 auto;
   z-index: 15;
   background: #110f16;
   border-top: 1px solid rgba(255, 255, 255, .08);
@@ -4795,7 +4800,7 @@ textarea.input { resize: vertical; min-height: 120px; font-family: ui-monospace,
    ============================================================ */
 .cshare-stage-tools {
   position: absolute;
-  top: 8px;
+  top: calc(var(--safe-t) + 60px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -4855,4 +4860,307 @@ textarea.input { resize: vertical; min-height: 120px; font-family: ui-monospace,
   transform: translateY(110%);
   opacity: 0;
   pointer-events: none;
+}
+
+
+/* ============================================================
+   TELA DEDICADA DE ÁGUA (ARCO RADIAL + REGISTROS + SUPLEMENTOS)
+   ============================================================ */
+.water-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 12px;
+}
+.water-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 0 4px;
+}
+.water-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text);
+}
+.water-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.water-icon-btn:active { transform: scale(.94); }
+
+.water-main-card {
+  padding: 18px 16px 18px;
+  margin-bottom: 0;
+}
+
+.water-gauge-wrap {
+  position: relative;
+  width: 268px;
+  max-width: 100%;
+  margin: 0 auto 14px;
+}
+.water-gauge-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.water-gauge-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-top: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+.water-drop-halo {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--water) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--water) 28%, transparent);
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+}
+.water-gauge-num {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.water-gauge-num b {
+  font-family: var(--font-display);
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.water-gauge-num span {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.water-gauge-goal {
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.water-gauge-pill {
+  margin-top: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.water-gauge-pill.done {
+  background: color-mix(in srgb, var(--water) 18%, transparent);
+  border-color: color-mix(in srgb, var(--water) 45%, transparent);
+  color: var(--water);
+}
+
+.water-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.water-quick-btn {
+  height: 52px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--water) 24%, var(--border));
+  background: color-mix(in srgb, var(--water) 13%, var(--surface-2));
+  color: var(--water);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .1s, background .14s;
+}
+.water-quick-btn:active {
+  transform: scale(.96);
+  background: color-mix(in srgb, var(--water) 24%, var(--surface-2));
+}
+
+.water-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.water-action-btn {
+  height: 48px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity .15s, transform .1s;
+}
+.water-action-btn:active:not(:disabled) { transform: scale(.97); }
+.water-action-btn:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+
+.water-date-lbl {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin-bottom: 14px;
+}
+
+.water-week-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px 2px 16px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+.water-bar-col {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.water-bar-track {
+  width: 100%;
+  max-width: 28px;
+  height: 54px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  padding: 2px;
+}
+.water-bar-fill {
+  width: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--water) 62%, transparent);
+  transition: height .25s ease;
+}
+.water-bar-fill.hit,
+.water-bar-col.active .water-bar-fill {
+  background: var(--water);
+}
+.water-bar-day {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.water-bar-col.active .water-bar-day {
+  color: var(--water);
+}
+
+.water-logs-section {
+  margin-bottom: 18px;
+}
+.water-section-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  color: var(--text);
+}
+.water-logs-empty {
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.water-logs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.water-log-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 14px;
+}
+.water-log-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--water) 16%, transparent);
+  color: var(--water);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.water-supp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.water-supp-card {
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--water) 24%, var(--border));
+  background: color-mix(in srgb, var(--water) 11%, var(--surface-2));
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform .1s, border-color .15s;
+}
+.water-supp-card:active { transform: scale(.97); }
+.water-supp-card.done {
+  border-color: color-mix(in srgb, var(--water) 55%, var(--border));
+}
+.water-supp-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.water-supp-card b {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+.water-supp-card span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--water);
+}
+.water-supp-hint {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-2);
 }

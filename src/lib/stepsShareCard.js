@@ -112,6 +112,7 @@ export async function renderStepsShareCanvas({
   fields = { goal: true, distance: true, kcal: true, time: true, brand: true },
   offset = { x: 0, y: 0 },
   scale = 1,
+  stageSize = null,
 }) {
   const W = 1080;
   const H = 1920;
@@ -162,8 +163,8 @@ export async function renderStepsShareCanvas({
     ctx.clearRect(0, 0, W, H);
   }
 
-  const dx = (offset?.x || 0) * 2.4;
-  const dy = (offset?.y || 0) * 2.4;
+  const dx = stageSize?.w ? ((offset?.x || 0) / stageSize.w) * W : (offset?.x || 0) * 2.8;
+  const dy = stageSize?.h ? ((offset?.y || 0) / stageSize.h) * H : (offset?.y || 0) * 2.8;
   const sc = Math.max(0.55, Math.min(1.65, +scale || 1));
 
   const drawBrand = (bx, by, align = 'center', h = 50) => {

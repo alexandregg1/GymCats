@@ -87,6 +87,7 @@ export async function renderWorkoutShareCanvas({
   fields = { name: true, duration: true, sets: true, volume: true, exercises: true, brand: true },
   offset = { x: 0, y: 0 },
   scale = 1,
+  stageSize = null,
 }) {
   const W = 1080;
   const H = 1920;
@@ -151,8 +152,8 @@ export async function renderWorkoutShareCanvas({
     ctx.clearRect(0, 0, W, H);
   }
 
-  const dx = (offset?.x || 0) * 2.4;
-  const dy = (offset?.y || 0) * 2.4;
+  const dx = stageSize?.w ? ((offset?.x || 0) / stageSize.w) * W : (offset?.x || 0) * 2.8;
+  const dy = stageSize?.h ? ((offset?.y || 0) / stageSize.h) * H : (offset?.y || 0) * 2.8;
   const sc = Math.max(0.55, Math.min(1.65, +scale || 1));
 
   const drawBrand = (bx, by, align = 'left') => {
@@ -182,7 +183,7 @@ export async function renderWorkoutShareCanvas({
   if (fields.volume) metricsList.push({ val: volumeStr, lbl: 'de volume' });
   if (fields.sets) metricsList.push({ val: String(sets), lbl: 'séries válidas' });
 
-  const exList = (log?.exercises || []).slice(0, 6);
+  const exList = (log?.exercises || []).slice(0, 5);
 
   // 2) MODELOS
   if (model === 'front_back') {

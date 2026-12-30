@@ -163,8 +163,9 @@ export async function renderCardioShareCanvas({
   bgType = 'transparent', // 'photo' | 'gymcats' | 'transparent'
   photoUrl = null,
   fields = { time: true, kcal: true, distance: true, pace: false, route: true, brand: true },
-  offset = { x: 0, y: 0 }, // deslocamento normalizado em pixels de preview (-150..150)
+  offset = { x: 0, y: 0 }, // deslocamento em pixels de preview
   scale = 1,
+  stageSize = null,
 }) {
   const W = 1080;
   const H = 1920;
@@ -229,9 +230,9 @@ export async function renderCardioShareCanvas({
   if (fields.distance && (log?.distanceKm || 0) > 0) metrics.push({ val: distStr, lbl: 'distância' });
   if (fields.pace && paceStr !== '--:--') metrics.push({ val: paceStr, lbl: 'ritmo /km' });
 
-  // Aplica deslocamento e escala (tamanho) escolhidos pelo usuário
-  const dx = (offset?.x || 0) * 2.4;
-  const dy = (offset?.y || 0) * 2.4;
+  // Aplica deslocamento proporcional exato ao palco da edição + escala (tamanho)
+  const dx = stageSize?.w ? ((offset?.x || 0) / stageSize.w) * W : (offset?.x || 0) * 2.8;
+  const dy = stageSize?.h ? ((offset?.y || 0) / stageSize.h) * H : (offset?.y || 0) * 2.8;
   const sc = Math.max(0.55, Math.min(1.65, +scale || 1));
 
   ctx.save();
@@ -271,17 +272,19 @@ export async function renderCardioShareCanvas({
     ctx.restore();
   };
 
-  // 2) MODELOS DE LAYOUT
+  // 2) MODELOS DE LAYOUT (todos centralizados em H/2 = 960 para coincidir 1:1 com a edição)
   const hasRoute = Boolean(fields.route && normPts && normPts.length >= 2);
   if (model === 'route') {
     const padX = 110;
-    drawPill(padX, 310, activityLabel);
+    const totalH = (hasRoute ? 660 : 90) + 140 + (metrics.length > 0 ? 150 : 0) + (fields.brand ? 120 : 0);
+    const topY = Math.round((H - totalH) / 2);
+    drawPill(padX, topY, activityLabel);
 
     if (hasRoute) {
-      drawRoutePath(ctx, normPts, padX + 40, 440, W - padX * 2 - 80, 560, accent, 16);
+      drawRoutePath(ctx, normPts, padX + 40, topY + 110, W - padX * 2 - 80, 520, accent, 16);
     }
 
-    const baseY = hasRoute ? 1140 : 760;
+    const baseY = topY + (hasRoute ? 760 : 210);
     // Número principal
     ctx.font = `${fontObj.weight} 138px ${fontObj.family}`;
     ctx.fillStyle = textCol;
@@ -300,25 +303,29 @@ export async function renderCardioShareCanvas({
       mx += 260;
     }
 
-    drawBrand(padX, baseY + 210, 'left');
+    drawBrand(padX, baseY + (metrics.length > 0 ? 205 : 80), 'left');
   } else if (model === 'highlight') {
     const cx = W / 2;
-    drawPill(cx - 140, 420, activityLabel);
+    const totalH = 340 + (hasRoute ? 340 : 0) + (metrics.length > 0 ? 130 : 0) + (fields.brand ? 110 : 0);
+    const topY = Math.round((H - totalH) / 2);
+    drawPill(cx - 140, topY, activityLabel);
 
     ctx.textAlign = 'center';
     ctx.font = `${fontObj.weight} 170px ${fontObj.family}`;
     ctx.fillStyle = accent;
-    ctx.fillText(fields.time ? durationStr : `${kcalStr}`, cx, 700);
+    ctx.fillText(fields.time ? durationStr : `${kcalStr}`, cx, topY + 250);
 
     ctx.font = `600 34px ${fontObj.family}`;
     ctx.fillStyle = 'rgba(255,255,255,0.78)';
-    ctx.fillText('de atividade', cx, 760);
+    ctx.fillText('de atividade', cx, topY + 310);
 
-    if (fields.route) {
-      drawRoutePath(ctx, normPts, cx - 220, 820, 440, 300, accent, 12);
+    let cursorY = topY + 365;
+    if (hasRoute) {
+      drawRoutePath(ctx, normPts, cx - 220, cursorY, 440, 300, accent, 12);
+      cursorY += 340;
     }
 
-    const rowY = 1210;
+    const rowY = cursorY + 40;
     const count = Math.min(3, metrics.length);
     const spacing = 260;
     const startX = cx - ((count - 1) * spacing) / 2;
@@ -332,45 +339,48 @@ export async function renderCardioShareCanvas({
       ctx.fillText(m.lbl, x, rowY + 42);
     });
 
-    drawBrand(cx, rowY + 115, 'center');
+    drawBrand(cx, rowY + (count > 0 ? 105 : 20), 'center');
   } else if (model === 'split') {
     const padX = 96;
     const cardW = (W - padX * 2 - 28) / 2;
-    drawPill(padX, 360, activityLabel);
+    const hasRealRoute = hasRoute;
+    const totalH = 100 + 290 + (hasRealRoute ? 590 : 0) + (fields.brand ? 110 : 0);
+    const topY = Math.round((H - totalH) / 2);
+    drawPill(padX, topY, activityLabel);
 
+    const cardY = topY + 100;
     // Card esquerdo roxo
-    roundRect(ctx, padX, 460, cardW, 290, 42);
+    roundRect(ctx, padX, cardY, cardW, 290, 42);
     ctx.fillStyle = accent;
     ctx.fill();
     ctx.fillStyle = colorObj.pillInk;
     ctx.font = `700 30px ${fontObj.family}`;
-    ctx.fillText('Calorias', padX + 38, 526);
+    ctx.fillText('Calorias', padX + 38, cardY + 66);
     ctx.font = `${fontObj.weight} 96px ${fontObj.family}`;
-    ctx.fillText(kcalStr, padX + 38, 650);
+    ctx.fillText(kcalStr, padX + 38, cardY + 190);
     ctx.font = `600 28px ${fontObj.family}`;
-    ctx.fillText('kcal', padX + 38, 700);
+    ctx.fillText('kcal', padX + 38, cardY + 240);
 
     // Card direito escuro
     const rx = padX + cardW + 28;
-    roundRect(ctx, rx, 460, cardW, 290, 42);
+    roundRect(ctx, rx, cardY, cardW, 290, 42);
     ctx.fillStyle = 'rgba(22, 18, 32, 0.88)';
     ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.72)';
     ctx.font = `700 30px ${fontObj.family}`;
-    ctx.fillText('Tempo', rx + 38, 526);
+    ctx.fillText('Tempo', rx + 38, cardY + 66);
     ctx.fillStyle = textCol;
     ctx.font = `${fontObj.weight} 88px ${fontObj.family}`;
-    ctx.fillText(durationStr, rx + 38, 650);
+    ctx.fillText(durationStr, rx + 38, cardY + 190);
     if ((log?.distanceKm || 0) > 0 && fields.distance) {
       ctx.fillStyle = accent;
       ctx.font = `600 28px ${fontObj.family}`;
-      ctx.fillText(distStr, rx + 38, 700);
+      ctx.fillText(distStr, rx + 38, cardY + 240);
     }
 
     // Card inferior maior em destaque com o traçado da rota (somente quando houver rota real)
-    const hasRealRoute = Boolean(fields.route && normPts && normPts.length >= 2);
     if (hasRealRoute) {
-      const boxY = 778;
+      const boxY = cardY + 318;
       const boxH = 560;
       const boxW = W - padX * 2;
       roundRect(ctx, padX, boxY, boxW, boxH, 44);
@@ -397,12 +407,12 @@ export async function renderCardioShareCanvas({
       drawRoutePath(ctx, normPts, padX + 86, boxY + 104, boxW - 172, boxH - 156, accent, 16);
     }
 
-    drawBrand(padX, hasRealRoute ? 1396 : 820, 'left');
+    drawBrand(padX, hasRealRoute ? cardY + 930 : cardY + 340, 'left');
   } else if (model === 'polaroid') {
     const pw = 840;
     const ph = 1040;
     const px = (W - pw) / 2;
-    const py = 360;
+    const py = Math.round((H - ph) / 2);
 
     ctx.save();
     ctx.translate(W / 2, py + ph / 2);

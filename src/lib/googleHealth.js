@@ -30,18 +30,61 @@ export async function openHealthSettings() {
   if (isNativeHealth()) await Health.openHealthConnectSettings();
 }
 
-async function nativeStepsToday() {
+function localDayBounds(daysBack = 0) {
   const start = new Date();
+  start.setDate(start.getDate() - daysBack);
   start.setHours(0, 0, 0, 0);
+  const end = new Date();
+  end.setHours(23, 59, 59, 999);
+  return { start, end };
+}
+
+function localKeyFromIso(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Lê passos agregados de hoje (00:00:00.000 até 23:59:59.999 no fuso local).
+ * Usar o fim do dia evita perder o bucket atual do Samsung Health (ex.: janela da hora em curso).
+ */
+async function nativeStepsToday() {
+  const { start, end } = localDayBounds(0);
   const res = await Health.queryAggregated({
     dataType: 'steps',
     startDate: start.toISOString(),
-    endDate: new Date().toISOString(),
+    endDate: end.toISOString(),
     bucket: 'day',
     aggregation: 'sum',
   });
   const total = (res?.samples || []).reduce((s, x) => s + (x.value || 0), 0);
   return Math.round(total);
+}
+
+/**
+ * Lê passos agregados dos últimos N dias (por dia no fuso local) via Health Connect.
+ * Retorna mapa { 'YYYY-MM-DD': steps } já deduplicado pelo Health Connect (Samsung Health / relógio / celular).
+ */
+async function nativeStepsRange(days = 7) {
+  const { start, end } = localDayBounds(Math.max(0, days - 1));
+  const res = await Health.queryAggregated({
+    dataType: 'steps',
+    startDate: start.toISOString(),
+    endDate: end.toISOString(),
+    bucket: 'day',
+    aggregation: 'sum',
+  });
+  const byDay = {};
+  for (const s of res?.samples || []) {
+    const key = localKeyFromIso(s.startDate);
+    if (!key) continue;
+    byDay[key] = Math.round((byDay[key] || 0) + (s.value || 0));
+  }
+  return byDay;
 }
 
 async function nativePushWorkout(log) {
@@ -144,6 +187,20 @@ export async function syncStepsSilent() {
     const check = await Health.checkAuthorization({ read: ['steps'] });
     if (!check.readAuthorized.includes('steps')) return null;
     return await nativeStepsToday();
+  } catch {
+    return null;
+  }
+}
+
+/** Sincronização silenciosa dos últimos N dias no Android (mantém semana e hoje alinhados ao Health Connect) */
+export async function syncStepsWeekSilent(days = 7) {
+  if (!isNativeHealth()) return null;
+  try {
+    const avail = await Health.isAvailable();
+    if (!avail.available) return null;
+    const check = await Health.checkAuthorization({ read: ['steps'] });
+    if (!check.readAuthorized.includes('steps')) return null;
+    return await nativeStepsRange(days);
   } catch {
     return null;
   }
