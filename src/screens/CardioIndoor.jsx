@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, latestWeightKg } from '../lib/store.jsx';
 import { prepareActivityById, calcIndoorCardio } from '../lib/cardio.js';
 import { formatClock, formatPace } from '../lib/geo.js';
+import { useCardioSensorSteps } from '../lib/stepSensor.js';
 import { todayKey, uid } from '../lib/date.js';
 import { notify } from '../lib/notifications.js';
 import {
@@ -103,9 +104,14 @@ export default function CardioIndoor({
     return () => clearInterval(id);
   }, [running, showSummary, activity, weightKg]);
 
+  const { steps: sensorSteps, sensorActive } = useCardioSensorSteps({
+    active: !showSummary,
+    paused: !running,
+    enabled: activity.countsSteps,
+  });
   const kcal = Math.round(accKcal);
   const distanceKm = Math.round(accDistKm * 100) / 100;
-  const steps = Math.round(accSteps);
+  const steps = sensorActive ? sensorSteps : Math.round(accSteps);
 
   // Manter tela ligada + controle na tela bloqueada (estilo player de música)
   useKeepScreenOn(!!launchCfg.keepScreenOn && !showSummary);
@@ -229,7 +235,7 @@ export default function CardioIndoor({
     update((d) => {
       d.cardioLogs = d.cardioLogs || [];
       d.cardioLogs.push(entry);
-      if (steps > 0) d.steps[today] = (d.steps[today] || 0) + steps;
+      if (steps > 0 && !sensorActive) d.steps[today] = (d.steps[today] || 0) + steps;
     });
     navigate('cardio-summary', { id: entry.id });
   };

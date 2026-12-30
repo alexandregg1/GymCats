@@ -1,10 +1,10 @@
 // Cálculos de passos + Renderizador PNG (1080×1920 Stories) para compartilhamento de Passos
 // Modelos: 'arc' (Arco), 'focus' (Em foco), 'card' (Cartão), 'rhythm' (Ritmo), 'column' (Coluna)
 // Fundos: 'photo' (foto da galeria), 'gymcats' (logo-gymcat.png), 'transparent' (PNG sem fundo)
-import { SHARE_COLORS, SHARE_FONTS, SHARE_BACKGROUNDS } from './cardioShareCard.js';
+import { SHARE_COLORS, SHARE_FONTS, SHARE_BACKGROUNDS, resolveShareColor } from './cardioShareCard.js';
 import { loadImgCached as loadImg } from './shareExport.js';
 
-export { SHARE_COLORS, SHARE_FONTS, SHARE_BACKGROUNDS };
+export { SHARE_COLORS, SHARE_FONTS, SHARE_BACKGROUNDS, resolveShareColor };
 
 export const STEPS_SHARE_MODELS = [
   { id: 'arc', label: 'Arco' },
@@ -119,7 +119,7 @@ export async function renderStepsShareCanvas({
   canvas.height = H;
   const ctx = canvas.getContext('2d', { alpha: true });
 
-  const colorObj = SHARE_COLORS.find((c) => c.id === colorId) || SHARE_COLORS[0];
+  const colorObj = resolveShareColor(colorId);
   const fontObj = SHARE_FONTS.find((f) => f.id === fontId) || SHARE_FONTS[0];
   const accent = colorObj.accent;
   const textCol = colorObj.text;

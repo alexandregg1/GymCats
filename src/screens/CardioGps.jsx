@@ -8,6 +8,7 @@ import {
   nextSimulatedPoint,
 } from '../lib/geo.js';
 import { createGpsFilter, MAX_ACCURACY_M } from '../lib/gpsFilter.js';
+import { useCardioSensorSteps } from '../lib/stepSensor.js';
 import { todayKey, uid } from '../lib/date.js';
 import { notify } from '../lib/notifications.js';
 import {
@@ -167,10 +168,16 @@ export default function CardioGps({ activityId = 'run', goal = 'free', goalVal =
   }, [simulating, showSummary, activity.id]);
 
   const distanceKm = distanceM / 1000;
-  const { kcal, steps } = useMemo(
+  const { steps: sensorSteps, sensorActive } = useCardioSensorSteps({
+    active: !showSummary,
+    paused: !running,
+    enabled: activity.countsSteps && !simulating,
+  });
+  const { kcal, steps: estSteps } = useMemo(
     () => calcGpsCardio({ activityId: activity.id, seconds: elapsed, distanceKm, weightKg }),
     [activity.id, elapsed, distanceKm, weightKg]
   );
+  const steps = sensorActive ? sensorSteps : estSteps;
 
   const avgSpeedKmh = elapsed > 0 ? (distanceKm / (elapsed / 3600)) : 0;
   const paceStr = formatPace(elapsed, distanceKm);
@@ -276,7 +283,8 @@ export default function CardioGps({ activityId = 'run', goal = 'free', goalVal =
     update((d) => {
       d.cardioLogs = d.cardioLogs || [];
       d.cardioLogs.push(entry);
-      if (steps > 0) d.steps[today] = (d.steps[today] || 0) + steps;
+      // No Android nativo, o sensor já atualiza os passos diários automaticamente (evita duplicar)
+      if (steps > 0 && !sensorActive) d.steps[today] = (d.steps[today] || 0) + steps;
     });
     navigate('cardio-summary', { id: entry.id });
   };
@@ -308,7 +316,8 @@ export default function CardioGps({ activityId = 'run', goal = 'free', goalVal =
     update((d) => {
       d.cardioLogs = d.cardioLogs || [];
       d.cardioLogs.push(entry);
-      if (steps > 0) d.steps[today] = (d.steps[today] || 0) + steps;
+      // No Android nativo, o sensor já atualiza os passos diários automaticamente (evita duplicar)
+      if (steps > 0 && !sensorActive) d.steps[today] = (d.steps[today] || 0) + steps;
     });
     toast(
       steps > 0

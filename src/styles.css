@@ -4677,3 +4677,114 @@ textarea.input { resize: vertical; min-height: 120px; font-family: ui-monospace,
   cursor: pointer;
 }
 .indoor-stop-btn:active { transform: scale(.98); }
+
+
+/* ============================================================
+   RODA CROMÁTICA — CENTRAL DE COMPARTILHAMENTO
+   ============================================================ */
+.cshare-color-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cshare-wheel-dot {
+  background: conic-gradient(
+    #ff3b30 0deg,
+    #ffcc00 60deg,
+    #34c759 120deg,
+    #00c7be 180deg,
+    #007aff 240deg,
+    #af52de 300deg,
+    #ff3b30 360deg
+  );
+}
+.cshare-wheel-panel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .1);
+}
+.cshare-wheel-disk {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  flex: none;
+  touch-action: none;
+  cursor: crosshair;
+  background:
+    radial-gradient(circle, #ffffff 0%, rgba(255, 255, 255, 0) 68%),
+    conic-gradient(
+      #ff3b30 0deg,
+      #ffcc00 60deg,
+      #34c759 120deg,
+      #00c7be 180deg,
+      #007aff 240deg,
+      #af52de 300deg,
+      #ff3b30 360deg
+    );
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .4), inset 0 0 0 2px rgba(255, 255, 255, .16);
+}
+.cshare-wheel-thumb {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .55);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.cshare-wheel-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cshare-wheel-preview {
+  width: 100%;
+  height: 26px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .2);
+}
+.cshare-wheel-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cshare-wheel-meta b {
+  font-size: 13px;
+  color: #ffffff;
+}
+.cshare-wheel-meta span {
+  font-family: var(--font-display);
+  font-size: 12px;
+  color: rgba(255, 255, 255, .65);
+  font-variant-numeric: tabular-nums;
+}
+.cshare-wheel-native {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .08);
+  font-size: 12px;
+  font-weight: 600;
+  color: #ffffff;
+  cursor: pointer;
+}
+.cshare-wheel-native input[type="color"] {
+  width: 28px;
+  height: 22px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}

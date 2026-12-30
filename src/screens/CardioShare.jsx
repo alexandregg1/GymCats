@@ -3,12 +3,13 @@ import { useStore } from '../lib/store.jsx';
 import { formatClock, formatPace } from '../lib/geo.js';
 import {
   SHARE_MODELS,
-  SHARE_COLORS,
   SHARE_FONTS,
   SHARE_BACKGROUNDS,
+  resolveShareColor,
   normalizeRoutePoints,
   renderCardioShareCanvas,
 } from '../lib/cardioShareCard.js';
+import ShareColorPicker from '../components/ShareColorPicker.jsx';
 import {
   preloadShareAssets,
   shareCanvasSystem,
@@ -108,7 +109,7 @@ export default function CardioShare({ id }) {
     );
   }
 
-  const colorObj = SHARE_COLORS.find((c) => c.id === colorId) || SHARE_COLORS[0];
+  const colorObj = resolveShareColor(colorId);
   const fontObj = SHARE_FONTS.find((f) => f.id === fontId) || SHARE_FONTS[0];
   const normPts = useMemo(() => normalizeRoutePoints(log.route), [log.route]);
 
@@ -117,7 +118,6 @@ export default function CardioShare({ id }) {
     { x: 0.14, y: 0.78 }, { x: 0.36, y: 0.56 }, { x: 0.48, y: 0.22 },
     { x: 0.74, y: 0.14 }, { x: 0.88, y: 0.28 }, { x: 0.66, y: 0.72 }, { x: 0.42, y: 0.84 },
   ];
-  const displayRoutePts = hasRoute ? normPts : thumbPts;
   const cleanTitle = (log.name || 'Corrida').replace(/\s*\(.*?\)\s*/g, '').trim() || 'Cardio';
   const durationStr = formatClock(log.duration || 0);
   const kcalStr = String(Math.round(log.kcal || 0));
@@ -392,13 +392,13 @@ export default function CardioShare({ id }) {
                   {fields.distance && (log.distanceKm || 0) > 0 && <small>{distStr}</small>}
                 </div>
               </div>
-              {fields.route && (
+              {fields.route && hasRoute && (
                 <div className="st-split-route featured">
                   <div className="st-split-route-head">
                     <span>Rota</span>
                     {fields.distance && (log.distanceKm || 0) > 0 && <b>{distStr}</b>}
                   </div>
-                  <RouteSvg normPts={displayRoutePts} color={colorObj.accent} width={235} height={155} strokeWidth={4.2} />
+                  <RouteSvg normPts={normPts} color={colorObj.accent} width={235} height={155} strokeWidth={4.2} />
                 </div>
               )}
               {fields.brand && (
@@ -413,8 +413,8 @@ export default function CardioShare({ id }) {
           {model === 'polaroid' && (
             <div className="st-polaroid">
               <div className="st-polaroid-frame">
-                {fields.route && (
-                  <RouteSvg normPts={displayRoutePts} color={colorObj.accent} width={215} height={195} strokeWidth={4.2} />
+                {fields.route && hasRoute && (
+                  <RouteSvg normPts={normPts} color={colorObj.accent} width={215} height={195} strokeWidth={4.2} />
                 )}
               </div>
               <div className="st-polaroid-caption">
@@ -551,21 +551,7 @@ export default function CardioShare({ id }) {
             )}
 
             {tab === 'color' && (
-              <div className="cshare-colors-row">
-                {SHARE_COLORS.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className={`cshare-color-item ${colorId === c.id ? 'active' : ''}`}
-                    onClick={() => setColorId(c.id)}
-                  >
-                    <span className="cshare-swatch" style={{ background: c.accent }}>
-                      {colorId === c.id && <ICheck width="14" height="14" color={c.pillInk} />}
-                    </span>
-                    <span>{c.label}</span>
-                  </button>
-                ))}
-              </div>
+              <ShareColorPicker colorId={colorId} onChange={setColorId} />
             )}
 
             {tab === 'font' && (

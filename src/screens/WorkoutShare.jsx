@@ -4,13 +4,14 @@ import { workoutStats } from '../lib/shareCard.js';
 import { formatClock } from '../lib/geo.js';
 import {
   WORKOUT_SHARE_MODELS,
-  SHARE_COLORS,
   SHARE_FONTS,
   SHARE_BACKGROUNDS,
+  resolveShareColor,
   getBestRecord,
   formatVolume,
   renderWorkoutShareCanvas,
 } from '../lib/workoutShareCard.js';
+import ShareColorPicker from '../components/ShareColorPicker.jsx';
 import {
   preloadShareAssets,
   shareCanvasSystem,
@@ -74,7 +75,7 @@ export default function WorkoutShare({ id }) {
     );
   }
 
-  const colorObj = SHARE_COLORS.find((c) => c.id === colorId) || SHARE_COLORS[0];
+  const colorObj = resolveShareColor(colorId);
   const fontObj = SHARE_FONTS.find((f) => f.id === fontId) || SHARE_FONTS[0];
   const { muscleCounts, sets, volume } = useMemo(() => workoutStats(log), [log]);
   const durationStr = formatClock(log.duration || 0);
@@ -497,21 +498,7 @@ export default function WorkoutShare({ id }) {
             )}
 
             {tab === 'color' && (
-              <div className="cshare-colors-row">
-                {SHARE_COLORS.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className={`cshare-color-item ${colorId === c.id ? 'active' : ''}`}
-                    onClick={() => setColorId(c.id)}
-                  >
-                    <span className="cshare-swatch" style={{ background: c.accent }}>
-                      {colorId === c.id && <ICheck width="14" height="14" color={c.pillInk} />}
-                    </span>
-                    <span>{c.label}</span>
-                  </button>
-                ))}
-              </div>
+              <ShareColorPicker colorId={colorId} onChange={setColorId} />
             )}
 
             {tab === 'font' && (

@@ -148,7 +148,7 @@ export default function Home({ onPlus }) {
                 </div>
               ))}
             </div>
-            <img className="hero-cat" src="./assets/avatars/cat-hero.png" alt="" />
+            <img className="hero-cat" src="./assets/avatars/cat-hero.png?v=2" alt="" />
           </div>
           <div className="row" style={{ gap: 8, marginTop: 14, position: 'relative', zIndex: 2 }}>
             <button className="hero-cta" style={{ flex: 1 }} onClick={() => navigate('compartilhar', { id: doneLogs[doneLogs.length - 1].id })}>
@@ -185,7 +185,7 @@ export default function Home({ onPlus }) {
                 </div>
               )}
             </div>
-            <img className="hero-cat" src="./assets/avatars/cat-hero.png" alt="" />
+            <img className="hero-cat" src="./assets/avatars/cat-hero.png?v=2" alt="" />
           </div>
           <div className="row" style={{ gap: 8, marginTop: 16, position: 'relative', zIndex: 2 }}>
             {isToday ? (
@@ -205,7 +205,7 @@ export default function Home({ onPlus }) {
       ) : (
         <div className="card">
           <div className="row" style={{ gap: 14 }}>
-            <img src="./assets/avatars/cat-yogamat.png" alt="" style={{ width: 92, flex: 'none', objectFit: 'contain' }} />
+            <img src="./assets/avatars/cat-yogamat.png?v=2" alt="" style={{ width: 92, flex: 'none', objectFit: 'contain' }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <b>{data.workouts.length ? 'Dia de descanso' : 'Nenhum treino criado'}</b>
               <p className="muted small" style={{ margin: '2px 0 10px' }}>

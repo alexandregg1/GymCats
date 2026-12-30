@@ -37,7 +37,9 @@ jobs:
 
       - name: Resolve version number
         run: |
-          if [ "$GITHUB_RUN_NUMBER" -ge 19 ]; then
+          if [ "$GITHUB_RUN_NUMBER" -ge 25 ]; then
+            PATCH=$((GITHUB_RUN_NUMBER - 2))
+          elif [ "$GITHUB_RUN_NUMBER" -ge 19 ]; then
             PATCH=$((GITHUB_RUN_NUMBER - 1))
           else
             PATCH=$GITHUB_RUN_NUMBER

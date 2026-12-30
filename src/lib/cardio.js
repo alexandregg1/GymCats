@@ -255,20 +255,20 @@ export function calcGpsCardio({ activityId, seconds, distanceKm, weightKg }) {
   let steps = 0;
 
   if (activityId === 'run') {
-    if (km >= 0.05) {
+    if (km >= 0.02) {
       kcal = Math.round(kg * km * 1.036);
       steps = Math.round(km * 1250);
     } else {
-      kcal = Math.round(8.5 * kg * hours);
-      steps = Math.round(155 * (sec / 60));
+      kcal = 0;
+      steps = 0;
     }
   } else if (activityId === 'walk') {
-    if (km >= 0.03) {
+    if (km >= 0.02) {
       kcal = Math.round(kg * km * 0.65);
       steps = Math.round(km * 1350);
     } else {
-      kcal = Math.round(3.8 * kg * hours);
-      steps = Math.round(102 * (sec / 60));
+      kcal = 0;
+      steps = 0;
     }
   } else if (activityId === 'bike') {
     let met = 6.8;

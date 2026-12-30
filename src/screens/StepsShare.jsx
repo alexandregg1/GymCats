@@ -3,13 +3,14 @@ import { useStore, stepsOn, latestWeightKg } from '../lib/store.jsx';
 import { todayKey } from '../lib/date.js';
 import {
   STEPS_SHARE_MODELS,
-  SHARE_COLORS,
   SHARE_FONTS,
   SHARE_BACKGROUNDS,
+  resolveShareColor,
   calcStepsMetrics,
   formatActiveTime,
   renderStepsShareCanvas,
 } from '../lib/stepsShareCard.js';
+import ShareColorPicker from '../components/ShareColorPicker.jsx';
 import {
   preloadShareAssets,
   shareCanvasSystem,
@@ -61,7 +62,7 @@ export default function StepsShare() {
   const fileInputRef = useRef(null);
   const dragRef = useRef(null);
 
-  const colorObj = SHARE_COLORS.find((c) => c.id === colorId) || SHARE_COLORS[0];
+  const colorObj = resolveShareColor(colorId);
   const fontObj = SHARE_FONTS.find((f) => f.id === fontId) || SHARE_FONTS[0];
 
   const subMetrics = [];
@@ -496,21 +497,7 @@ export default function StepsShare() {
             )}
 
             {tab === 'color' && (
-              <div className="cshare-colors-row">
-                {SHARE_COLORS.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className={`cshare-color-item ${colorId === c.id ? 'active' : ''}`}
-                    onClick={() => setColorId(c.id)}
-                  >
-                    <span className="cshare-swatch" style={{ background: c.accent }}>
-                      {colorId === c.id && <ICheck width="14" height="14" color={c.pillInk} />}
-                    </span>
-                    <span>{c.label}</span>
-                  </button>
-                ))}
-              </div>
+              <ShareColorPicker colorId={colorId} onChange={setColorId} />
             )}
 
             {tab === 'font' && (

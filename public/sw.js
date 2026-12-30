@@ -1,5 +1,5 @@
 // Service worker do GymCats: cache offline simples + clique em notificações
-const CACHE = 'gymcats-v1';
+const CACHE = 'gymcats-v3';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -31,14 +31,17 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  // Network-first para garantir que imagens e assets atualizados apareçam imediatamente
   e.respondWith(
-    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok) {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy));
-      }
-      return res;
-    }))
+    fetch(req)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
   );
 });
 

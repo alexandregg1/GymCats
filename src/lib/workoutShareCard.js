@@ -3,11 +3,11 @@
 // silhuetas Masculina e Feminina, e 3 fundos (Foto, GymCats, Sem Fundo PNG transparente)
 import { workoutStats } from './shareCard.js';
 import { formatClock } from './geo.js';
-import { SHARE_COLORS, SHARE_FONTS, SHARE_BACKGROUNDS } from './cardioShareCard.js';
+import { SHARE_COLORS, SHARE_FONTS, SHARE_BACKGROUNDS, resolveShareColor } from './cardioShareCard.js';
 import { buildAnatomySvgString } from '../components/AnatomySilhouette.jsx';
 import { loadImgCached as loadImg } from './shareExport.js';
 
-export { SHARE_COLORS, SHARE_FONTS, SHARE_BACKGROUNDS };
+export { SHARE_COLORS, SHARE_FONTS, SHARE_BACKGROUNDS, resolveShareColor };
 
 export const WORKOUT_SHARE_MODELS = [
   { id: 'body', label: 'Corpo' },
@@ -94,7 +94,7 @@ export async function renderWorkoutShareCanvas({
   canvas.height = H;
   const ctx = canvas.getContext('2d', { alpha: true });
 
-  const colorObj = SHARE_COLORS.find((c) => c.id === colorId) || SHARE_COLORS[0];
+  const colorObj = resolveShareColor(colorId);
   const fontObj = SHARE_FONTS.find((f) => f.id === fontId) || SHARE_FONTS[0];
   const accent = colorObj.accent;
   const textCol = colorObj.text;

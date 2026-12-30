@@ -14,13 +14,28 @@ export const SHARE_MODELS = [
 
 export const SHARE_COLORS = [
   { id: 'purple', label: 'Roxo', accent: '#a98eff', text: '#ffffff', pillInk: '#161124' },
-  { id: 'white', label: 'Branco', accent: '#ffffff', text: '#ffffff', pillInk: '#161124' },
-  { id: 'emerald', label: 'Verde', accent: '#34d399', text: '#ffffff', pillInk: '#0a1f18' },
-  { id: 'pink', label: 'Rosa', accent: '#f472b6', text: '#ffffff', pillInk: '#260b19' },
   { id: 'orange', label: 'Laranja', accent: '#fb923c', text: '#ffffff', pillInk: '#241206' },
   { id: 'sky', label: 'Azul', accent: '#60a5fa', text: '#ffffff', pillInk: '#0a1829' },
-  { id: 'gold', label: 'Ouro', accent: '#facc15', text: '#ffffff', pillInk: '#221b05' },
 ];
+
+export function resolveShareColor(colorId) {
+  const preset = SHARE_COLORS.find((c) => c.id === colorId);
+  if (preset) return preset;
+  if (typeof colorId === 'string' && /^#[0-9a-f]{6}$/i.test(colorId)) {
+    const r = parseInt(colorId.slice(1, 3), 16);
+    const g = parseInt(colorId.slice(3, 5), 16);
+    const b = parseInt(colorId.slice(5, 7), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return {
+      id: colorId,
+      label: 'Personalizada',
+      accent: colorId,
+      text: '#ffffff',
+      pillInk: lum > 0.56 ? '#161124' : '#ffffff',
+    };
+  }
+  return SHARE_COLORS[0];
+}
 
 export const SHARE_FONTS = [
   { id: 'modern', label: 'Moderna', family: "'Space Grotesk', system-ui, sans-serif", weight: '700' },
@@ -157,7 +172,7 @@ export async function renderCardioShareCanvas({
   canvas.height = H;
   const ctx = canvas.getContext('2d', { alpha: true });
 
-  const colorObj = SHARE_COLORS.find((c) => c.id === colorId) || SHARE_COLORS[0];
+  const colorObj = resolveShareColor(colorId);
   const fontObj = SHARE_FONTS.find((f) => f.id === fontId) || SHARE_FONTS[0];
   const accent = colorObj.accent;
   const textCol = colorObj.text;
@@ -348,12 +363,9 @@ export async function renderCardioShareCanvas({
       ctx.fillText(distStr, rx + 38, 700);
     }
 
-    // Card inferior maior em destaque com o traçado da rota
-    if (fields.route) {
-      const routePts = normPts || [
-        { x: 0.14, y: 0.78 }, { x: 0.36, y: 0.56 }, { x: 0.48, y: 0.22 },
-        { x: 0.74, y: 0.14 }, { x: 0.88, y: 0.28 }, { x: 0.66, y: 0.72 }, { x: 0.42, y: 0.84 },
-      ];
+    // Card inferior maior em destaque com o traçado da rota (somente quando houver rota real)
+    const hasRealRoute = Boolean(fields.route && normPts && normPts.length >= 2);
+    if (hasRealRoute) {
       const boxY = 778;
       const boxH = 560;
       const boxW = W - padX * 2;
@@ -378,10 +390,10 @@ export async function renderCardioShareCanvas({
         ctx.textAlign = 'left';
       }
 
-      drawRoutePath(ctx, routePts, padX + 86, boxY + 104, boxW - 172, boxH - 156, accent, 16);
+      drawRoutePath(ctx, normPts, padX + 86, boxY + 104, boxW - 172, boxH - 156, accent, 16);
     }
 
-    drawBrand(padX, 1396, 'left');
+    drawBrand(padX, hasRealRoute ? 1396 : 820, 'left');
   } else if (model === 'polaroid') {
     const pw = 840;
     const ph = 1040;
@@ -398,7 +410,7 @@ export async function renderCardioShareCanvas({
     ctx.fillStyle = '#f5f2eb';
     ctx.fill();
 
-    // Área escura da "foto" (traçado da rota em destaque)
+    // Área escura da "foto" (traçado da rota real quando existir)
     const frameX = px + 36;
     const frameY = py + 36;
     const frameW = pw - 72;
@@ -419,12 +431,8 @@ export async function renderCardioShareCanvas({
     }
     ctx.restore();
 
-    if (fields.route) {
-      const routePts = normPts || [
-        { x: 0.14, y: 0.78 }, { x: 0.36, y: 0.56 }, { x: 0.48, y: 0.22 },
-        { x: 0.74, y: 0.14 }, { x: 0.88, y: 0.28 }, { x: 0.66, y: 0.72 }, { x: 0.42, y: 0.84 },
-      ];
-      drawRoutePath(ctx, routePts, frameX + 76, frameY + 76, frameW - 152, frameH - 152, accent, 16);
+    if (fields.route && normPts && normPts.length >= 2) {
+      drawRoutePath(ctx, normPts, frameX + 76, frameY + 76, frameW - 152, frameH - 152, accent, 16);
     }
 
     // Informações no canto esquerdo da parte branca da Polaroid
