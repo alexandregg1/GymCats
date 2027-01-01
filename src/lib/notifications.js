@@ -5,7 +5,8 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { useStore, workoutsForWeekday, waterOn, stepsOn } from './store.jsx';
 import { todayKey } from './date.js';
 
-const ICON = './assets/avatars/cat-dumbbell.png';
+const ICON = './assets/notif-icon.png';
+const SMALL_ICON = 'ic_stat_gymcats';
 const CHANNEL_ID = 'gymcats-reminders';
 
 export const isNative = () => Capacitor.isNativePlatform();
@@ -55,6 +56,8 @@ export async function notify(title, body, tag = 'gymcats', url = './') {
           id,
           title,
           body,
+          smallIcon: SMALL_ICON,
+          iconColor: '#7c4dff',
           channelId: CHANNEL_ID,
           schedule: { at: new Date(Date.now() + 400) },
           extra: { url },
@@ -116,6 +119,8 @@ export async function syncNativeReminders(settings) {
       id: 1001,
       title: 'Hora do treino! 🐾',
       body: 'Abra o GymCats para ver seu treino do dia e manter sua sequência.',
+      smallIcon: SMALL_ICON,
+      iconColor: '#7c4dff',
       channelId: CHANNEL_ID,
       schedule: { on: { hour: wt.hour, minute: wt.minute }, repeats: true, allowWhileIdle: true },
     });
@@ -131,6 +136,8 @@ export async function syncNativeReminders(settings) {
           id: 2001 + idx,
           title: 'Beba água 💧',
           body: `Lembrete de hidratação · Meta diária: ${settings.waterGoal} ml`,
+          smallIcon: SMALL_ICON,
+          iconColor: '#7c4dff',
           channelId: CHANNEL_ID,
           schedule: { on: { hour: Math.floor(m / 60) % 24, minute: m % 60 }, repeats: true, allowWhileIdle: true },
         });
@@ -143,6 +150,8 @@ export async function syncNativeReminders(settings) {
       id: 3001,
       title: 'Meta de passos 👣',
       body: `Confira como está sua meta de ${(settings.stepGoal || 8000).toLocaleString('pt-BR')} passos hoje.`,
+      smallIcon: SMALL_ICON,
+      iconColor: '#7c4dff',
       channelId: CHANNEL_ID,
       schedule: { on: { hour: st.hour, minute: st.minute }, repeats: true, allowWhileIdle: true },
     });

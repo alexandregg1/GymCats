@@ -264,6 +264,8 @@ export function useLockscreenCardioSession({
               id: LOCKSCREEN_NOTIF_ID,
               title: paused ? `${title} (Pausado)` : title,
               body: subtitle,
+              smallIcon: 'ic_stat_gymcats',
+              iconColor: '#7c4dff',
               channelId: LOCKSCREEN_CHANNEL,
               ongoing: true,
               autoCancel: false,

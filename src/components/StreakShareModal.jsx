@@ -88,7 +88,7 @@ export default function StreakShareModal({ streak, onClose }) {
           </div>
         )}
         <div className="tiny" style={{ opacity: 0.65, marginTop: 10 }}>
-          Conta qualquer registro no GymCats: treino, nutrição, cardio, água, passos ou medidas.
+          Conta qualquer registro feito no GymCats: treino, cardio, nutrição, água ou medidas.
         </div>
       </div>
 

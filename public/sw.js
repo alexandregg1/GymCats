@@ -64,8 +64,8 @@ self.addEventListener('periodicsync', (e) => {
     e.waitUntil(
       self.registration.showNotification('GymCats 🐾', {
         body: 'Já bebeu água e registrou seu treino hoje?',
-        icon: './assets/avatars/cat-dumbbell.png',
-        badge: './assets/avatars/cat-dumbbell.png',
+        icon: './assets/notif-icon.png',
+        badge: './assets/notif-icon.png',
         tag: 'gymcats-periodic',
       })
     );

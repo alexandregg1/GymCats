@@ -234,7 +234,7 @@ export const useStore = () => useContext(StoreCtx);
 
 export const trainedDays = (logs) => new Set((logs || []).map((l) => l.date));
 
-/** Todos os dias em que o usuário registrou qualquer ação no GymCats (treino, cardio, nutrição, água, passos ou medidas) */
+/** Todos os dias em que o usuário registrou uma ação no GymCats (treino, cardio, nutrição, água, suplementos ou medidas) */
 export function activeDays(data) {
   const days = new Set();
   if (!data) return days;
@@ -243,7 +243,9 @@ export function activeDays(data) {
   for (const c of data.cardioLogs || []) if (c?.date) days.add(c.date);
   for (const m of data.measurements || []) if (m?.date) days.add(m.date);
   for (const [k, ml] of Object.entries(data.water || {})) if (+ml > 0) days.add(k);
-  for (const [k, st] of Object.entries(data.steps || {})) if (+st > 0) days.add(k);
+  for (const [k, sup] of Object.entries(data.supplements || {})) {
+    if (sup && ((+sup.creatine || 0) > 0 || (+sup.shake || 0) > 0)) days.add(k);
+  }
   for (const [k, mealMap] of Object.entries(data.meals || {})) {
     if (mealMap && Object.values(mealMap).some((arr) => Array.isArray(arr) && arr.length > 0)) days.add(k);
   }
